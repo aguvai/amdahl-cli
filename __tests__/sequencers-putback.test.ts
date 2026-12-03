@@ -130,6 +130,37 @@ describe('amdahl sequencers push --new-campaign', () => {
     expect(writes()).toHaveLength(0)
   })
 
+  it('refuses leads with a different number of emails before it sends anything', async () => {
+    const io = await withKey()
+    const path = join(io.cwd, 'odd.csv')
+    writeFileSync(path, 'email,amdahl_subject,amdahl_message,amdahl_message_2\na@example.com,S,Hi,Again\nb@example.com,S,Hi,\n')
+    const r = await cli(io, 'sequencers', 'push', path, '--new-campaign', 'X', '--yes')
+    expect(r.code).toBe(2)
+    expect(r.stderr).toContain('has 1 email and lead 1 has 2')
+    expect(writes()).toHaveLength(0)
+  })
+
+  it('refuses a lead that skips an email number before it sends anything', async () => {
+    const io = await withKey()
+    const path = join(io.cwd, 'gap.csv')
+    writeFileSync(path, 'email,amdahl_subject,amdahl_message,amdahl_message_2,amdahl_message_3\na@example.com,S,Hi,Again,\nb@example.com,S,Hi,,Last\n')
+    const r = await cli(io, 'sequencers', 'push', path, '--new-campaign', 'X', '--yes')
+    expect(r.code).toBe(2)
+    expect(r.stderr).toContain('Lead 2 of')
+    expect(r.stderr).toContain('has no amdahl_message_2, but it has a later email')
+    expect(writes()).toHaveLength(0)
+  })
+
+  it('stops after the first call when the new campaign comes back with no id', async () => {
+    const io = await withKey({ newCampaignNoId: true })
+    const r = await cli(io, 'sequencers', 'push', leadFile(io, 150), '--new-campaign', 'Big', '--yes', '--json')
+    expect(r.code).toBe(1)
+    expect(r.json.error.code).toBe('unexpected_response')
+    expect(r.json.error.message).toContain('sent no campaign id')
+    expect(r.json.error.message).toContain('The new draft campaign "Big" exists in Instantly.')
+    expect(writes().map((w) => w.path)).toEqual([`/api/platform/v1/connections/${INSTANTLY.id}/campaigns/new/leads`])
+  })
+
   it('says the new campaign exists when a later call fails', async () => {
     const io = await withKey({ pushesBeforeLive: 1 })
     const r = await cli(io, 'sequencers', 'push', leadFile(io, 150), '--new-campaign', 'Big', '--yes', '--json')

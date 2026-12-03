@@ -249,6 +249,7 @@ type Mode = 'add' | 'new' | 'update'
 
 /** How many emails a lead carries: the message fields it has. */
 const emailsOf = (l: Lead) => MESSAGE_FIELDS.filter((f) => l[f]).length
+const gapIn = (l: Lead) => MESSAGE_FIELDS.find((f, i) => !l[f] && MESSAGE_FIELDS.slice(i + 1).some((later) => l[later]))
 
 /** Refuse a lead file the server would refuse, before anything is sent. */
 function checkLeads(leads: Lead[], source: string, mode: Mode): void {
@@ -261,6 +262,8 @@ function checkLeads(leads: Lead[], source: string, mode: Mode): void {
   if (mode === 'new') {
     const noSubject = leads.findIndex((l) => !l.amdahl_subject)
     if (noSubject >= 0) throw usageError(`Lead ${noSubject + 1} of ${source} has no amdahl_subject.`, 'A new campaign has one email step for each email, and each step needs a subject.')
+    const gap = leads.findIndex((l) => gapIn(l))
+    if (gap >= 0) throw usageError(`Lead ${gap + 1} of ${source} has no ${gapIn(leads[gap] ?? {})}, but it has a later email.`, 'Number the emails with no gap: amdahl_message, amdahl_message_2, amdahl_message_3.')
     const first = emailsOf(leads[0] ?? {})
     const odd = leads.findIndex((l) => emailsOf(l) !== first)
     if (odd >= 0) throw usageError(`Lead ${odd + 1} of ${source} has ${count(emailsOf(leads[odd] ?? {}), 'email')} and lead 1 has ${first}.`, 'In a new campaign every lead needs the same number of emails.')
@@ -417,6 +420,7 @@ export async function sequencersPush(ctx: Ctx, args: string[]): Promise<number> 
     const aim: Target | null = made ?? target
     const idempotency_key = pushKey(connection.id, mode === 'new' ? 'new' : (aim?.id ?? ''), read.leads, part, mode, keyBase)
     try {
+      if (!creating && !aim?.id) throw new CliError('unexpected_response', `The server made the new campaign but sent no campaign id, so the leads after lead ${part * LEADS_PER_CALL} were not sent.`, EXIT.general, `Find the campaign in ${connection.name}: ${amdahlCommand(`sequencers campaigns ${connection.type}`)}`)
       const started: Record<string, unknown> = await call(() =>
         client.request<Record<string, unknown>>(`${base}/${creating ? 'new' : encodeURIComponent(aim?.id ?? '')}/leads`, {
           method: mode === 'update' ? 'PATCH' : 'POST',
@@ -437,7 +441,7 @@ export async function sequencersPush(ctx: Ctx, args: string[]): Promise<number> 
       if ((part > 0 || made) && err instanceof CliError) {
         const done = sum()
         const doneWhat = mode === 'update' ? `wrote ${done.updated}` : `added ${done.added}`
-        const exists = made ? ` The new draft campaign "${clip(made.name, 60)}" (${made.id}) exists: add the rest to it with --campaign ${made.id}.` : ''
+        const exists = !made ? '' : made.id ? ` The new draft campaign "${clip(made.name, 60)}" (${made.id}) exists: add the rest to it with --campaign ${made.id}.` : ` The new draft campaign "${clip(made.name, 60)}" exists in ${connection.name}.`
         throw new CliError(
           err.code,
           `${err.message} ${part > 0 ? `Calls 1 to ${part} of ${calls} already ${doneWhat} in "${clip((made ?? target)?.name ?? '', 60)}" (${done.skipped} skipped, ${done.failed} failed); the leads after lead ${part * LEADS_PER_CALL} were not sent.` : ''}${exists}`.replace(/ +/g, ' ').trim(),
@@ -454,7 +458,7 @@ export async function sequencersPush(ctx: Ctx, args: string[]): Promise<number> 
   const ok = pushes.every((p) => p.status === 'done')
   const aimed = made ?? target
   const lines: string[] = []
-  if (mode === 'new' && made) lines.push(`Made the draft campaign "${clip(made.name, 60)}" in ${connection.name} (${made.id})${made.url ? `: ${made.url}` : '.'}`)
+  if (mode === 'new' && made) lines.push(`Made the draft campaign "${clip(made.name, 60)}" in ${connection.name}${made.id ? ` (${made.id})` : ''}${made.url ? `: ${made.url}` : '.'}`)
   if (mode === 'update') {
     lines.push(`Wrote the messages of ${count(total.updated, 'lead')} in "${clip(aimed?.name ?? '', 60)}" in ${connection.name}. ${total.skipped} skipped, ${total.failed} failed.`)
     if (unused.size) lines.push(`Amdahl did not use these fields: ${[...unused].join(', ')}.`)

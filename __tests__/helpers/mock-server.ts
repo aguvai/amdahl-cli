@@ -204,6 +204,8 @@ export interface MockOptions {
   scopeNotGranted?: boolean
   /** The `not_copied` list a new campaign made from a source campaign answers with. */
   notCopied?: string[]
+  /** A new campaign answers with an empty campaign id. */
+  newCampaignNoId?: boolean
   /** The `unused_fields` list a write onto leads answers with. */
   unusedFields?: string[]
   /** How many leads the lead read holds for every campaign. */
@@ -598,7 +600,7 @@ export async function startMockServer(options: MockOptions = {}): Promise<MockSe
             if (nc.from_campaign_id && !from) return err(res, 404, 'not_found', 'Campaign not found.')
             const name = nc.name ?? (from ? `Amdahl_${from.name}` : '')
             if (!name) return err(res, 400, 'invalid_argument', 'A new campaign needs a name or a campaign to copy from.')
-            const made = { id: `camp-new-${created.length + 1}`, name, status: 'draft', url: `https://app.instantly.ai/campaigns/camp-new-${created.length + 1}` }
+            const made = { id: options.newCampaignNoId ? '' : `camp-new-${created.length + 1}`, name, status: 'draft', url: `https://app.instantly.ai/campaigns/camp-new-${created.length + 1}` }
             created.push(made)
             pushes.push({ connection: connId ?? '', campaign: made.id, kind, body: input, push_id })
             return json(res, 202, { data: { push_id, sequencer: 'instantly', campaign: made, ...(from ? { not_copied: options.notCopied ?? [] } : {}) } })
