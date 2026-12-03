@@ -47,7 +47,7 @@ describe('dates and preset names a person reads (N2)', () => {
   it('a bundle reads as the --preset that makes it; a bundle with no preset reads as its words', () => {
     expect(presetName('mcp_customer_agent')).toBe('agent')
     expect(presetName('mcp_read_only')).toBe('read-only')
-    expect(presetName('mcp_optimize')).toBe('optimize')
+    expect(presetName('mcp_optimize')).toBe('outbound')
     expect(presetName(null)).toBe('')
   })
 
@@ -201,7 +201,7 @@ describe('list run columns Amdahl does not read (N16)', () => {
   it('says they are kept in the results, not that they were "not sent"', async () => {
     const io = await signedIn()
     const list = write(io, 'l.csv', 'name,email,message\nAda,ada@example.com,Hi Ada\n')
-    const r = await cli(io, 'optimize', '--list', list, '--no-wait')
+    const r = await cli(io, 'outbound', '--list', list, '--no-wait')
     expect(r.stderr).toContain('Kept as they are in the results (not sent to Amdahl): name, email.')
     expect(r.stderr).not.toContain('Not sent, and copied')
   })

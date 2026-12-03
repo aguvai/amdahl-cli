@@ -118,7 +118,7 @@ export function selectedProfileName(
 }
 
 /**
- * Whether `optimize` prints the feedback link: `AMDAHL_FEEDBACK_LINK`
+ * Whether `outbound` prints the feedback link: `AMDAHL_FEEDBACK_LINK`
  * (`0`/`false`/`off` or `1`/`true`/`on`) wins, then the config's `feedbackLink`,
  * then off. The link opens an internal run page, so only Amdahl staff turn it on.
  */
@@ -130,7 +130,7 @@ export function feedbackLinkOn(io: Io, config: Config): boolean {
 }
 
 /**
- * Whether `optimize` and `search` ask for a rating after a result: `AMDAHL_FEEDBACK_PROMPT`
+ * Whether `outbound` and `search` ask for a rating after a result: `AMDAHL_FEEDBACK_PROMPT`
  * (`0`/`false`/`off` or `1`/`true`/`on`) wins, then the config's `feedbackPrompt`, then off.
  */
 export function feedbackPromptOn(io: Io, config: Config): boolean {

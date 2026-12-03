@@ -45,6 +45,8 @@ export interface Ctx {
   apiUrl: string
   /** True when prompts are not allowed. */
   nonInteractive: boolean
+  /** The old name the command was typed as (`optimize`), when it was. */
+  oldName?: string
   secrets: () => SecretStore
   saveConfig: () => void
 }
@@ -187,13 +189,13 @@ export function errorDetails(body: string | undefined): Record<string, unknown> 
 const CALL_VERBS: [string, string][] = [
   ['/campaigns', 'add leads to a sequencer campaign'],
   ['/pushes/', 'add leads to a sequencer campaign'],
-  ['/messages/optimize/batch', 'optimize a list'],
-  ['/messages/optimize_prompt', 'grade or improve a prompt'],
+  ['/messages/outbound/batch', 'write a list of messages'],
+  ['/messages/outbound_prompt', 'grade or improve a prompt'],
   ['/feedback', 'record feedback'],
-  ['/messages/optimize/runs/', 'read a run'],
+  ['/messages/outbound/runs/', 'read a run'],
   ['/search/overview', 'read what the workspace holds'],
   ['/search/fields', 'read what the workspace holds'],
-  ['/messages/optimize', 'optimize'],
+  ['/messages/outbound', 'write messages'],
   ['/messages/report_send', 'report sends'],
   ['/research/', 'read research'],
   ['/search/query', 'search'],
@@ -233,7 +235,7 @@ const AGENT_ONLY_SCOPES = new Set([
 /**
  * The sentence for a credential that lacks a scope: which permission is
  * missing, what it stops, and how to get a key that has it. A key made with no
- * `--preset` can optimize and search; research and workspace changes need
+ * `--preset` can write messages and search; research and workspace changes need
  * `--preset agent`. No preset carries `sequencers:push` and `keys create`
  * cannot add it, so for that scope the sentence names the console's Create key
  * option instead (a sign-in from this version asks for it).
@@ -305,7 +307,7 @@ export function toCliError(err: unknown): CliError {
       'network_error',
       'The connection dropped while Amdahl was working, before its answer came back.',
       EXIT.network,
-      'Run the same command again. An optimize that finished on Amdahl\'s side comes back at no cost.',
+      'Run the same command again. An Outbound run that finished on Amdahl\'s side comes back at no cost.',
       message
     )
   }

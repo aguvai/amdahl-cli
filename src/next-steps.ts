@@ -1,7 +1,7 @@
 // src/next-steps.ts
 //
 // What a person is pointed to after a run, as lines of human output. Used by
-// `optimize` (one message) and `optimize --list` (a batch); never in `--json`.
+// `outbound` (one message) and `outbound --list` (a batch); never in `--json`.
 
 import { amdahlCommand } from './command-name'
 import { field } from './text'

@@ -16,7 +16,7 @@ afterEach(async () => {
   server = null
 })
 
-const OPTIMIZE = '/api/platform/v1/messages/optimize'
+const OPTIMIZE = '/api/platform/v1/messages/outbound'
 type Answer = Record<string, unknown>
 
 /** A rewrite puts "Better: " before the text; a written email is "Written <n>" with a subject. */

@@ -1,4 +1,4 @@
-// 0.4.2: `amdahl optimize --list <file.csv> --for <tool>` writes the messages
+// 0.4.2: `amdahl optimize --list <file.csv> --for <tool>` (now `outbound`) writes the messages
 // Amdahl wrote as a file a sequencer imports, and says how to import it. The
 // console's "Send to" writes the same file, so the first test is the
 // console's own end-to-end scenario, run through the CLI: same list, same results, same header names and cells.
@@ -27,7 +27,7 @@ async function signedIn(options: MockOptions = {}): Promise<FakeIo> {
 }
 
 const requests = (suffix: string) => server!.log.filter((l) => l.path.endsWith(suffix))
-const batchRequests = () => server!.log.filter((l) => l.path === '/api/platform/v1/messages/optimize/batch')
+const batchRequests = () => server!.log.filter((l) => l.path === '/api/platform/v1/messages/outbound/batch')
 
 // The console's own scenario: five leads, one with no LinkedIn URL, one with no email, one that fails.
 const LIST = [
@@ -60,7 +60,7 @@ const sentBody = () => JSON.parse(batchRequests().at(-1)?.body ?? '{}') as { ite
 describe('--for writes the console file', () => {
   it('lemlist, email: the console scenario gives the same header names, rows and left-out line', async () => {
     const { io } = await withList()
-    const r = await cli(io, 'optimize', '--list', join(io.cwd, 'q4 leads.csv'), '--for', 'lemlist', '--channel', 'email')
+    const r = await cli(io, 'outbound', '--list', join(io.cwd, 'q4 leads.csv'), '--for', 'lemlist', '--channel', 'email')
     expect(r.code, r.stderr).toBe(1)
     const file = join(io.cwd, 'q4-leads-lemlist.csv')
     expect(readFileSync(file, 'utf8')).toBe(
@@ -79,7 +79,7 @@ describe('--for writes the console file', () => {
 
   it('HeyReach, LinkedIn: only leads with a profile URL and both names, and no subject column', async () => {
     const { io, list } = await withList()
-    const r = await cli(io, 'optimize', '--list', list, '--for', 'heyreach')
+    const r = await cli(io, 'outbound', '--list', list, '--for', 'heyreach')
     expect(r.code).toBe(1)
     const rows = readFileSync(join(io.cwd, 'q4-leads-heyreach.csv'), 'utf8').split('\r\n')
     expect(rows[0]).toBe('email,first_name,last_name,company,linkedin_url,amdahl_message,notes')
@@ -91,7 +91,7 @@ describe('--for writes the console file', () => {
 
   it('prints the three steps after the file, wrapped to 80 columns, then the next step for a sent message', async () => {
     const { io, list } = await withList()
-    const r = await cli(io, 'optimize', '--list', list, '--for', 'lemlist', '--channel', 'email')
+    const r = await cli(io, 'outbound', '--list', list, '--for', 'lemlist', '--channel', 'email')
     const after = r.stderr.slice(r.stderr.indexOf('3 messages ready'))
     expect(after.split('\n').slice(0, 5)).toEqual([
       '3 messages ready for lemlist. 2 left out: 1 failed, 1 with no email.',
@@ -107,16 +107,16 @@ describe('--for writes the console file', () => {
   it('a tool with a note, and a message over the tool\'s variable limit, say so', async () => {
     const long = 'x'.repeat(2001)
     const { io, list } = await withList({ batchResults: (item, i) => results(item, i) && { status: 'done', result: { ok: true, message: `Subject: S\n\n${long}`, summary: 'Written.', run_id: `99999999-9999-4999-8999-${String(i).padStart(12, '0')}`, unchanged: false } } })
-    const lemlist = await cli(io, 'optimize', '--list', list, '--for', 'lemlist', '--channel', 'email')
+    const lemlist = await cli(io, 'outbound', '--list', list, '--for', 'lemlist', '--channel', 'email')
     expect(lemlist.stderr).toContain("4 messages are over lemlist's 2,000 character limit for a variable.")
-    const hubspot = await cli(io, 'optimize', '--list', list, '--for', 'hubspot', '--force')
+    const hubspot = await cli(io, 'outbound', '--list', list, '--for', 'hubspot', '--force')
     expect(hubspot.stderr.replace(/\n/g, ' ')).toContain('HubSpot sequences can drop line breaks from a multi-line property, so check one email before you enroll.')
     expect(hubspot.stderr).not.toContain('character limit')
   })
 
   it('amplemarket, email: writes the console file, prints the three import steps and its note', async () => {
     const { io, list } = await withList()
-    const r = await cli(io, 'optimize', '--list', list, '--for', 'amplemarket')
+    const r = await cli(io, 'outbound', '--list', list, '--for', 'amplemarket')
     expect(r.code, r.stderr).toBe(1)
     const file = join(io.cwd, 'q4-leads-amplemarket.csv')
     expect(readFileSync(file, 'utf8')).toBe(
@@ -148,22 +148,22 @@ describe('--for writes the console file', () => {
   it('amplemarket warns at 1,024 characters, not at 2,000', async () => {
     const long = 'x'.repeat(1100)
     const { io, list } = await withList({ batchResults: (item, i) => results(item, i) && { status: 'done', result: { ok: true, message: `Subject: S\n\n${long}`, summary: 'Written.', run_id: `99999999-9999-4999-8999-${String(i).padStart(12, '0')}`, unchanged: false } } })
-    const r = await cli(io, 'optimize', '--list', list, '--for', 'amplemarket')
+    const r = await cli(io, 'outbound', '--list', list, '--for', 'amplemarket')
     expect(r.stderr).toContain("4 messages are over Amplemarket's 1,024 character limit for a variable.")
-    const lemlist = await cli(io, 'optimize', '--list', list, '--for', 'lemlist', '--channel', 'email', '--force')
+    const lemlist = await cli(io, 'outbound', '--list', list, '--for', 'lemlist', '--channel', 'email', '--force')
     expect(lemlist.stderr).not.toContain('character limit for a variable')
   })
 
   it('amplemarket refuses a LinkedIn list', async () => {
     const { io, list } = await withList()
-    const r = await cli(io, 'optimize', '--list', list, '--for', 'amplemarket', '--channel', 'linkedin')
+    const r = await cli(io, 'outbound', '--list', list, '--for', 'amplemarket', '--channel', 'linkedin')
     expect(r.code).toBe(2)
     expect(r.stderr).toContain('Error: Amplemarket takes email lists only, and this one is LinkedIn.\nPick a tool for this channel, or use --for other.')
   })
 
   it('--json adds send_to with the file and the counts, prints no steps, and still writes the file but not the results file', async () => {
     const { io, list } = await withList()
-    const r = await cli(io, 'optimize', '--list', list, '--for', 'lemlist', '--channel', 'email', '--json')
+    const r = await cli(io, 'outbound', '--list', list, '--for', 'lemlist', '--channel', 'email', '--json')
     expect(r.code).toBe(1)
     expect(r.json).toMatchObject({
       ok: false,
@@ -183,14 +183,14 @@ describe('--for writes the console file', () => {
         return results(item, i)
       },
     })
-    const r = await cli(io, 'optimize', '--list', list, '--for', 'instantly')
+    const r = await cli(io, 'outbound', '--list', list, '--for', 'instantly')
     expect(r.stderr).toContain('1 message ready for Instantly. 4 left out: 1 failed, 1 not written yet, 1 needed input, 1 with no email.\n')
     expect(readFileSync(join(io.cwd, 'q4-leads-instantly.csv'), 'utf8').split('\r\n')[0]).toBe('email,first_name,last_name,company_name,linkedin_url,amdahl_subject,amdahl_message,notes')
   })
 
   it('no lead ready: no file, a line that says so, and exit 1', async () => {
     const { io, list } = await withList({ batchFailures: [0, 1, 2, 3, 4], batchResults: undefined })
-    const r = await cli(io, 'optimize', '--list', list, '--for', 'instantly')
+    const r = await cli(io, 'outbound', '--list', list, '--for', 'instantly')
     expect(r.code).toBe(1)
     expect(r.stderr).toContain('Nothing to send to Instantly. 5 left out: 5 failed.\n')
     expect(existsSync(join(io.cwd, 'q4-leads-instantly.csv'))).toBe(false)
@@ -224,7 +224,7 @@ describe('the import file is for a sequencer, not a spreadsheet', () => {
       text,
       'p.csv'
     )
-    const r = await cli(io, 'optimize', '--list', list, '--for', 'instantly')
+    const r = await cli(io, 'outbound', '--list', list, '--for', 'instantly')
     expect(r.code, r.stderr).toBe(0)
     expect(readFileSync(join(io.cwd, 'p-instantly.csv'), 'utf8')).toBe(
       ['email,first_name,last_name,amdahl_subject,amdahl_message,phone,notes', 'sam@x.com,Sam,,-20% off for Sam,"- Hi Sam,\n\n- second line",+1 415 555 0100,@home', 'jo@x.com,Jo,,,-20% off for Jo,-5,=1+1'].join('\r\n')
@@ -238,7 +238,7 @@ describe('the import file is for a sequencer, not a spreadsheet', () => {
   it('leaves out the columns Amdahl reads itself, in any case, and keeps the rest; the request still sends them', async () => {
     const text = 'Item_ID,Email,Channel,Message,Evidence,On_Unsupported,Facts,Rules,Notes\nr1,a@x.com,email,Hi,off,flag,Fact one,Rule one,keep me\n'
     const { io, list } = await withList({}, text, 'own.csv')
-    const r = await cli(io, 'optimize', '--list', list, '--for', 'instantly')
+    const r = await cli(io, 'outbound', '--list', list, '--for', 'instantly')
     expect(r.code, r.stderr).toBe(0)
     const rows = readFileSync(join(io.cwd, 'own-instantly.csv'), 'utf8').split('\r\n')
     expect(rows[0]).toBe('email,amdahl_subject,amdahl_message,notes')
@@ -250,7 +250,7 @@ describe('the import file is for a sequencer, not a spreadsheet', () => {
     // `Draft` is the draft (the first column that names one); `message` and `Item ID` and `On Unsupported` are Amdahl's, by snake_case.
     const text = 'Email,Item ID,On Unsupported,Draft,Body,message,Notes\na@x.com,r1,flag,my draft,my body,Hi,keep me\n'
     const { io, list } = await withList({}, text, 'draft.csv')
-    const r = await cli(io, 'optimize', '--list', list, '--for', 'instantly')
+    const r = await cli(io, 'outbound', '--list', list, '--for', 'instantly')
     expect(r.code, r.stderr).toBe(0)
     // Only the first column that names a draft is the draft: `Body` is a column of the list, and stays.
     expect(readFileSync(join(io.cwd, 'draft-instantly.csv'), 'utf8').split('\r\n')[0]).toBe('email,amdahl_subject,amdahl_message,body,notes')
@@ -278,7 +278,7 @@ describe('the import file is for a sequencer, not a spreadsheet', () => {
 describe('a channel is read in any case', () => {
   it('LinkedIn in the channel column is linkedin: it picks the file\'s channel and is what the batch is sent with', async () => {
     const { io, list } = await withList({}, 'LinkedIn URL,Channel,message\nhttps://linkedin.com/in/a,LinkedIn,Hi\n', 'ch.csv')
-    const r = await cli(io, 'optimize', '--list', list, '--for', 'other')
+    const r = await cli(io, 'outbound', '--list', list, '--for', 'other')
     expect(r.code, r.stderr).toBe(0)
     expect(sentBody().items).toEqual([{ message: 'Hi', channel: 'linkedin' }])
     expect(readFileSync(join(io.cwd, 'ch-other.csv'), 'utf8').split('\r\n')[0]).toBe('linkedin_url,amdahl_message')
@@ -286,12 +286,12 @@ describe('a channel is read in any case', () => {
 
   it('--list alone sends Email as email too, and a list that mixes Email and linkedin is still two channels', async () => {
     const { io, list } = await withList({}, 'Email,channel,message\na@x.com, EMAIL ,Hi\nb@x.com,Email,Yo\n', 'e.csv')
-    expect((await cli(io, 'optimize', '--list', list)).code).toBe(0)
+    expect((await cli(io, 'outbound', '--list', list)).code).toBe(0)
     expect(sentBody().items.map((i) => i.channel)).toEqual(['email', 'email'])
     const mixed = join(io.cwd, 'm.csv')
     writeFileSync(mixed, 'Email,LinkedIn URL,channel,message\na@x.com,https://l/in/a,Email,Hi\nb@x.com,https://l/in/b,LinkedIn,Hi\n')
     const before = batchRequests().length
-    const r = await cli(io, 'optimize', '--list', mixed, '--for', 'other')
+    const r = await cli(io, 'outbound', '--list', mixed, '--for', 'other')
     expect(r.code).toBe(2)
     expect(r.stderr).toContain('--for writes one channel at a time')
     expect(batchRequests().length).toBe(before)
@@ -306,7 +306,7 @@ describe('HeyReach\'s guide uses its Add variable menu, and says to set a fallba
       'Set a fallback message on the step: HeyReach sends it when a lead has no value. Its docs do not show the brace syntax, so use the Add variable menu if the pasted text does not turn orange.'
     )
     const { io, list } = await withList()
-    const r = await cli(io, 'optimize', '--list', list, '--for', 'heyreach')
+    const r = await cli(io, 'outbound', '--list', list, '--for', 'heyreach')
     const text = r.stderr.replace(/\n\s*/g, ' ')
     expect(text).toContain('Add amdahl_message from the Add variable menu, or paste: Message {amdahl_message}')
     expect(text).toContain('Set a fallback message on the step: HeyReach sends it when a lead has no value.')
@@ -330,13 +330,13 @@ describe('a file that appears while the batch runs', () => {
       },
     })
   }
-  const pickUp = (list: string, id: string, rest = '') => `amdahl optimize --list ${shellWord(list)} --batch ${id}${rest}`
+  const pickUp = (list: string, id: string, rest = '') => `amdahl outbound --list ${shellWord(list)} --batch ${id}${rest}`
 
   it('the results file: says it already exists and how to read the batch again, never the system\'s EEXIST', async () => {
     let target = ''
     const { io, list } = await planting(() => target)
     target = join(io.cwd, 'q4 leads.optimized.csv')
-    const r = await cli(io, 'optimize', '--list', list)
+    const r = await cli(io, 'outbound', '--list', list)
     const id = /as batch (\S+)\./.exec(r.stderr)?.[1] ?? ''
     expect(r.code).toBe(2)
     expect(r.stderr.endsWith(`Error: ${target} already exists.\nMove it, or add --force to replace it. The batch is done, and you can read it again: ${pickUp(list, id)}\n`)).toBe(true)
@@ -348,7 +348,7 @@ describe('a file that appears while the batch runs', () => {
     let target = ''
     const { io, list } = await planting(() => target)
     target = join(io.cwd, 'q4-leads-lemlist.csv')
-    const r = await cli(io, 'optimize', '--list', list, '--for', 'lemlist', '--channel', 'email')
+    const r = await cli(io, 'outbound', '--list', list, '--for', 'lemlist', '--channel', 'email')
     const id = /as batch (\S+)\./.exec(r.stderr)?.[1] ?? ''
     expect(r.code).toBe(2)
     expect(r.stderr.endsWith(`Error: ${target} already exists.\nMove it, or add --force to replace it. The batch is done, and you can read it again: ${pickUp(list, id, ' --for lemlist --channel email')}\n`)).toBe(true)
@@ -361,10 +361,10 @@ describe('a file that appears while the batch runs', () => {
     let target = ''
     const { io, list } = await planting(() => target)
     target = join(io.cwd, 'q4-leads-instantly.csv')
-    const json = await cli(io, 'optimize', '--list', list, '--for', 'instantly', '--json')
+    const json = await cli(io, 'outbound', '--list', list, '--for', 'instantly', '--json')
     expect(json.code).toBe(2)
     expect(json.stdout).toContain(`${target} already exists.`)
-    const forced = await cli(io, 'optimize', '--list', list, '--for', 'instantly', '--force')
+    const forced = await cli(io, 'outbound', '--list', list, '--for', 'instantly', '--force')
     expect(forced.code).toBe(1)
     expect(readFileSync(target, 'utf8')).toContain('amdahl_message')
   })
@@ -373,7 +373,7 @@ describe('a file that appears while the batch runs', () => {
 describe('--for is checked before anything is sent', () => {
   async function refused(args: string[], expected: { code?: number; error: string; hint?: string }, text = LIST, name = 'q4 leads.csv') {
     const { io, list } = await withList({}, text, name)
-    const r = await cli(io, 'optimize', ...args.map((a) => (a === '$LIST' ? list : a)))
+    const r = await cli(io, 'outbound', ...args.map((a) => (a === '$LIST' ? list : a)))
     expect(r.code).toBe(expected.code ?? 2)
     expect(r.stderr).toBe(`Error: ${expected.error.replace('$LIST', list)}\n${expected.hint ? `${expected.hint.replace('$LIST', list)}\n` : ''}`)
     expect(batchRequests()).toEqual([])
@@ -414,7 +414,7 @@ describe('--for is checked before anything is sent', () => {
     const { io } = await withList()
     const jsonl = join(io.cwd, 'd.jsonl')
     writeFileSync(jsonl, '{"message":"Hi"}\n')
-    const r = await cli(io, 'optimize', '--list', jsonl, '--for', 'lemlist', '--channel', 'email')
+    const r = await cli(io, 'outbound', '--list', jsonl, '--for', 'lemlist', '--channel', 'email')
     expect(r.code).toBe(2)
     expect(r.stderr).toBe(`Error: --for needs a CSV list: the import file keeps your list's columns.\n${jsonl} is not a CSV. Make one, or leave --for out.\n`)
     expect(batchRequests()).toEqual([])
@@ -424,12 +424,12 @@ describe('--for is checked before anything is sent', () => {
     const { io, list } = await withList()
     const out = join(io.cwd, 'q4-leads-instantly.csv')
     writeFileSync(out, 'keep me\n')
-    const r = await cli(io, 'optimize', '--list', list, '--for', 'instantly')
+    const r = await cli(io, 'outbound', '--list', list, '--for', 'instantly')
     expect(r.code).toBe(2)
     expect(r.stderr.endsWith(`Error: ${out} already exists.\nMove it, or add --force to replace it.\n`)).toBe(true)
     expect(readFileSync(out, 'utf8')).toBe('keep me\n')
     expect(batchRequests()).toEqual([])
-    expect((await cli(io, 'optimize', '--list', list, '--for', 'instantly', '--force')).code).toBe(1)
+    expect((await cli(io, 'outbound', '--list', list, '--for', 'instantly', '--force')).code).toBe(1)
     expect(readFileSync(out, 'utf8')).toContain('amdahl_message')
   })
 })
@@ -437,17 +437,17 @@ describe('--for is checked before anything is sent', () => {
 describe('--for with --no-wait and --batch', () => {
   it('--no-wait queues, and the pick-up line carries the tool and, for a tool of both channels, the channel', async () => {
     const { io, list } = await withList()
-    const queued = await cli(io, 'optimize', '--list', list, '--for', 'reply-io', '--channel', 'linkedin', '--no-wait')
+    const queued = await cli(io, 'outbound', '--list', list, '--for', 'reply-io', '--channel', 'linkedin', '--no-wait')
     expect(queued.code).toBe(0)
     const id = /batch (\S+)\./.exec(queued.stdout)?.[1] ?? ''
-    expect(queued.stdout).toContain(`Get the results: amdahl optimize --list ${list.includes(' ') ? `'${list}'` : list} --batch ${id} --for reply_io --channel linkedin\n`)
+    expect(queued.stdout).toContain(`Get the results: amdahl outbound --list ${list.includes(' ') ? `'${list}'` : list} --batch ${id} --for reply_io --channel linkedin\n`)
     expect(existsSync(join(io.cwd, 'q4-leads-reply-io.csv'))).toBe(false)
     // The pick-up writes the file.
-    const picked = await cli(io, 'optimize', '--list', list, '--batch', id, '--for', 'reply_io', '--channel', 'linkedin')
+    const picked = await cli(io, 'outbound', '--list', list, '--batch', id, '--for', 'reply_io', '--channel', 'linkedin')
     expect(picked.code).toBe(1)
     expect(readFileSync(join(io.cwd, 'q4-leads-reply-io.csv'), 'utf8').split('\r\n')[0]).toBe('email,first_name,last_name,company,linkedin_url,amdahl_message,notes')
     // A tool of one channel needs no --channel in the pick-up line.
-    const one = await cli(io, 'optimize', '--list', list, '--for', 'instantly', '--no-wait', '--force')
+    const one = await cli(io, 'outbound', '--list', list, '--for', 'instantly', '--no-wait', '--force')
     expect(one.stdout).toMatch(/--batch \S+ --for instantly\n$/)
   })
 })
@@ -512,7 +512,7 @@ describe('the file builder', () => {
 
   it('has the console\'s tool ids, and the CLI takes --for', () => {
     expect([...SEND_TO_IDS]).toEqual(['instantly', 'smartlead', 'lemlist', 'heyreach', 'reply_io', 'apollo', 'outreach', 'salesloft', 'hubspot', 'lgm', 'woodpecker', 'amplemarket', 'other'])
-    expect(Object.keys(COMMAND_OPTIONS.optimize ?? {})).toContain('for')
+    expect(Object.keys(COMMAND_OPTIONS.outbound ?? {})).toContain('for')
     expect(planSendTo(SEND_TO_PRESETS[0]!, { path: 'x.csv', kind: 'csv', header: ['email', 'message'], items: [{ message: 'a' }] }, undefined)).toEqual({ preset: SEND_TO_PRESETS[0], channel: 'email' })
   })
 

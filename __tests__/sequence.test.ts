@@ -21,7 +21,7 @@ afterEach(async () => {
 
 const FIRST_NAME = 'Greet the reader with {{first_name}} so the sequencer fills it in.'
 const NO_DATE = 'Do not name the date or day of an earlier email: the send dates are not set yet.'
-const OPTIMIZE = '/api/platform/v1/messages/optimize'
+const OPTIMIZE = '/api/platform/v1/messages/outbound'
 const DAY = '2026-11-18'
 
 type Answer = Record<string, unknown>
@@ -297,7 +297,7 @@ describe('what is refused before anything is sent', () => {
     expect(server?.log.filter((l) => l.path === OPTIMIZE)).toEqual([])
   }
 
-  it('fewer than 2 emails', () => refused({ 'one.md': 'Just one email.' }, 'Found 1 email. Put a line of --- between emails.\nFor one email: amdahl optimize <file>'))
+  it('fewer than 2 emails', () => refused({ 'one.md': 'Just one email.' }, 'Found 1 email. Put a line of --- between emails.\nFor one email: amdahl outbound <file>'))
   it('more than 10 emails', () => refused({ 'many.md': Array.from({ length: 12 }, (_, k) => `Email number ${k + 1}.`).join('\n---\n') }, 'Amdahl improves up to 10 emails. This file has 12.'))
   it('an empty email, named', () => refused({ 'gap.csv': 'step_1_body,step_2_body,step_3_body\nFirst,,Third\n' }, 'Email 2 is empty.'))
   it('an email over 10,000 characters, named', () => refused({ 'long.md': `Short.\n---\n${'x'.repeat(10_001)}` }, 'Email 2 is over 10,000 characters.'))

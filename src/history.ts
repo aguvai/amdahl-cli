@@ -1,7 +1,7 @@
 // src/history.ts
 //
 // The runs this computer made, for `amdahl runs`. The API has no read that
-// lists a person's optimize runs (only `GET /messages/optimize/runs/:id`, one
+// lists a person's Outbound runs (only `GET /messages/outbound/runs/:id`, one
 // run by its id), and the console keeps its own "recent" list in the browser.
 // So the CLI keeps the same thing: `runs.json` beside `config.json`, holding
 // each run's id, when it was made, what kind it was and its channel. Never the

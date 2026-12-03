@@ -1,4 +1,4 @@
-// Key format, exit-code map, argument errors, optimize, keys edge cases,
+// Key format, exit-code map, argument errors, outbound, keys edge cases,
 // install (codex TOML idempotence, cursor merge, claude-code), workspace
 // profiles and the version.
 
@@ -145,18 +145,18 @@ describe('exit codes', () => {
   })
 })
 
-describe('optimize', () => {
+describe('outbound', () => {
   it('runs files one after another and returns an array for several', async () => {
     const io = await loggedIn()
     const dir = io.homedir
     writeFileSync(join(dir, 'a.md'), 'first draft')
     writeFileSync(join(dir, 'b.md'), 'second draft')
     writeFileSync(join(dir, 'ctx.json'), JSON.stringify({ rules: ['be brief'], voice_examples: [], facts: [] }))
-    const r = await cli(io, 'optimize', join(dir, 'a.md'), join(dir, 'b.md'), '--context', join(dir, 'ctx.json'), '--tries', '--json')
+    const r = await cli(io, 'outbound', join(dir, 'a.md'), join(dir, 'b.md'), '--context', join(dir, 'ctx.json'), '--tries', '--json')
     expect(r.code).toBe(0)
     expect(r.json).toHaveLength(2)
     expect(r.json[1]).toMatchObject({ ok: true, file: join(dir, 'b.md'), result: { message: 'better: second draft' } })
-    const bodies = server!.log.filter((l) => l.path.endsWith('/messages/optimize')).map((l) => JSON.parse(l.body))
+    const bodies = server!.log.filter((l) => l.path.endsWith('/messages/outbound')).map((l) => JSON.parse(l.body))
     expect(bodies[0]).toEqual({ message: 'first draft', include_tries: true, context: { rules: ['be brief'], voice_examples: [], facts: [] } })
   })
 
@@ -164,19 +164,19 @@ describe('optimize', () => {
     const io = await loggedIn()
     io.stderrIsTTY = true
     writeFileSync(join(io.homedir, 'a.md'), 'draft')
-    const r = await cli(io, 'optimize', join(io.homedir, 'a.md'))
+    const r = await cli(io, 'outbound', join(io.homedir, 'a.md'))
     expect(r.stderr.startsWith('Amdahl is rewriting it. This can take a minute.\n')).toBe(true)
     expect(r.stdout).toBe('better: draft\n')
     io.stderrIsTTY = false
-    expect((await cli(io, 'optimize', join(io.homedir, 'a.md'))).stderr).not.toContain('This can take a minute')
+    expect((await cli(io, 'outbound', join(io.homedir, 'a.md'))).stderr).not.toContain('This can take a minute')
     io.stderrIsTTY = true
-    expect((await cli(io, 'optimize', join(io.homedir, 'a.md'), '--json')).stderr).not.toContain('This can take a minute')
+    expect((await cli(io, 'outbound', join(io.homedir, 'a.md'), '--json')).stderr).not.toContain('This can take a minute')
   })
 
   it('prints only the rewrite on stdout without --json', async () => {
     const io = await loggedIn()
     writeFileSync(join(io.homedir, 'a.md'), 'draft')
-    const r = await cli(io, 'optimize', join(io.homedir, 'a.md'))
+    const r = await cli(io, 'outbound', join(io.homedir, 'a.md'))
     expect(r.stdout).toBe('better: draft\n')
   })
 
@@ -208,7 +208,7 @@ describe('optimize', () => {
     }
     const io = await loggedIn({ optimizeResult })
     writeFileSync(join(io.homedir, 'a.md'), 'draft')
-    const r = await cli(io, 'optimize', join(io.homedir, 'a.md'))
+    const r = await cli(io, 'outbound', join(io.homedir, 'a.md'))
     expect(r.stdout).toBe('Hi Sam, ...\n')
     expect(r.stderr).toBe(
       [
@@ -222,7 +222,7 @@ describe('optimize', () => {
     // `what_changed` is the same sentence on every run, so it is not printed.
     expect(r.stderr).not.toContain('Cut the opener')
 
-    const json = await cli(io, 'optimize', join(io.homedir, 'a.md'), '--json')
+    const json = await cli(io, 'outbound', join(io.homedir, 'a.md'), '--json')
     expect(json.json).toEqual({ ok: true, file: join(io.homedir, 'a.md'), result: optimizeResult })
     expect(json.stderr).not.toContain('Flagged')
   })
@@ -240,11 +240,11 @@ describe('optimize', () => {
     const io = await loggedIn({ optimizeResult })
     const file = join(io.homedir, 'a.md')
     writeFileSync(file, 'draft')
-    const r = await cli(io, 'optimize', file)
+    const r = await cli(io, 'outbound', file)
     expect(r.stdout).toBe('Hi Sam, ...\n')
     expect(r.stderr.split('\n').slice(0, 2)).toEqual(['Tighter opener.', 'Incomplete: it still fails 2 hard rules (ask, length); check before sending.'])
 
-    const json = await cli(io, 'optimize', file, '--json')
+    const json = await cli(io, 'outbound', file, '--json')
     expect(json.json).toEqual({ ok: true, file, result: optimizeResult })
     expect(json.stderr).not.toContain('Incomplete')
   })
@@ -253,18 +253,18 @@ describe('optimize', () => {
     const io = await loggedIn({ optimizeResult: { ok: true, message: 'm', run_id: 'r1', incomplete: true } })
     const file = join(io.homedir, 'a.md')
     writeFileSync(file, 'draft')
-    expect((await cli(io, 'optimize', file)).stderr).toContain('Incomplete: it still fails a hard rule; check before sending.\n')
+    expect((await cli(io, 'outbound', file)).stderr).toContain('Incomplete: it still fails a hard rule; check before sending.\n')
     await server!.close()
     const clean = await loggedIn({ optimizeResult: { ok: true, message: 'm', run_id: 'r1', incomplete: false, failed_rules: [], notes: [] } })
     writeFileSync(join(clean.homedir, 'a.md'), 'draft')
-    expect((await cli(clean, 'optimize', join(clean.homedir, 'a.md'))).stderr).not.toContain('Incomplete')
+    expect((await cli(clean, 'outbound', join(clean.homedir, 'a.md'))).stderr).not.toContain('Incomplete')
   })
 
   it('sends X-Amdahl-Client: cli/<version> and User-Agent: amdahl-cli/<version> on every request to the API', async () => {
     const io = await loggedIn()
     writeFileSync(join(io.homedir, 'a.md'), 'draft')
-    expect((await cli(io, 'optimize', join(io.homedir, 'a.md'))).code).toBe(0)
-    expect(server!.log.some((l) => l.path.endsWith('/messages/optimize'))).toBe(true)
+    expect((await cli(io, 'outbound', join(io.homedir, 'a.md'))).code).toBe(0)
+    expect(server!.log.some((l) => l.path.endsWith('/messages/outbound'))).toBe(true)
     expect(server!.log.some((l) => l.path === '/oauth/token')).toBe(true)
     // The browser, not the CLI, opens the authorize page.
     const fromCli = server!.log.filter((l) => !l.path.startsWith('/oauth/authorize'))
@@ -283,15 +283,15 @@ describe('optimize', () => {
     const link = `Tighter opener.\nRun: r1\nFeedback: http://localhost:4000/admin/optimizer/runs/r1\n${sentIt}`
 
     // Off by default: the run page is internal, so customers see only the id.
-    expect((await cli(io, 'optimize', file)).stderr).toBe(run)
-    expect((await cli(io, 'optimize', file, '--json')).stderr).toBe('')
+    expect((await cli(io, 'outbound', file)).stderr).toBe(run)
+    expect((await cli(io, 'outbound', file, '--json')).stderr).toBe('')
 
     io.env.AMDAHL_FEEDBACK_LINK = '1'
-    expect((await cli(io, 'optimize', file)).stderr).toBe(link)
-    expect((await cli(io, 'optimize', file, '--json')).stderr).toBe('')
+    expect((await cli(io, 'outbound', file)).stderr).toBe(link)
+    expect((await cli(io, 'outbound', file, '--json')).stderr).toBe('')
 
     io.env.AMDAHL_CONSOLE_URL = 'https://console.example.test/'
-    expect((await cli(io, 'optimize', file)).stderr).toContain(
+    expect((await cli(io, 'outbound', file)).stderr).toContain(
       'Feedback: https://console.example.test/admin/optimizer/runs/r1\n'
     )
     delete io.env.AMDAHL_CONSOLE_URL
@@ -299,10 +299,10 @@ describe('optimize', () => {
 
     const config = JSON.parse(readFileSync(configPath(io), 'utf8'))
     writeFileSync(configPath(io), JSON.stringify({ ...config, feedbackLink: true }))
-    expect((await cli(io, 'optimize', file)).stderr).toBe(link)
+    expect((await cli(io, 'outbound', file)).stderr).toBe(link)
 
     io.env.AMDAHL_FEEDBACK_LINK = '0'
-    expect((await cli(io, 'optimize', file)).stderr).toBe(run)
+    expect((await cli(io, 'outbound', file)).stderr).toBe(run)
   })
 
   it('keeps feedbackLink in the config when a sign-in rewrites the file', async () => {
@@ -377,7 +377,7 @@ describe('optimize', () => {
       },
     })
     writeFileSync(join(io.homedir, 'a.md'), 'draft')
-    const r = await cli(io, 'optimize', join(io.homedir, 'a.md'))
+    const r = await cli(io, 'outbound', join(io.homedir, 'a.md'))
     expect(r.stdout).toBe('Hi\n')
     expect(r.stderr).toBe('Tighter.\n')
   })
@@ -395,7 +395,7 @@ describe('optimize', () => {
       },
     })
     writeFileSync(join(io.homedir, 'a.md'), 'draft')
-    const r = await cli(io, 'optimize', join(io.homedir, 'a.md'))
+    const r = await cli(io, 'outbound', join(io.homedir, 'a.md'))
     expect(r.stderr).toBe(
       [
         'Skipped checking claims against your calls: the workspace has none yet.',
@@ -411,7 +411,7 @@ describe('optimize', () => {
     const io = await loggedIn({ optimizeResult: { ok: false, reason: 'optimizer_timeout', detail: 'Took too long.' } })
     io.stdinIsTTY = false
     io.stdinText = 'draft'
-    const r = await cli(io, 'optimize', '--json')
+    const r = await cli(io, 'outbound', '--json')
     expect(r.code).toBe(1)
     expect(r.json).toMatchObject({ ok: false, file: '-', result: { ok: false, reason: 'optimizer_timeout' } })
     expect(r.stderr).toContain('optimizer_timeout')
@@ -423,7 +423,7 @@ describe('optimize', () => {
     })
     io.stdinIsTTY = false
     io.stdinText = 'draft'
-    const r = await cli(io, 'optimize', '--json')
+    const r = await cli(io, 'outbound', '--json')
     expect(r.code).toBe(6)
     expect(r.json.error.code).toBe('quota_exceeded')
   })
@@ -431,8 +431,8 @@ describe('optimize', () => {
   it('no file with AMDAHL_NO_PROMPT=1 at a terminal is a usage error; a bad flag value too', async () => {
     const io = await loggedIn()
     io.env.AMDAHL_NO_PROMPT = '1'
-    expect((await cli(io, 'optimize')).code).toBe(2)
-    expect((await cli(io, 'optimize', '-', '--channel', 'fax')).code).toBe(2)
+    expect((await cli(io, 'outbound')).code).toBe(2)
+    expect((await cli(io, 'outbound', '-', '--channel', 'fax')).code).toBe(2)
   })
 
   it.each<[string, Record<string, string>]>([
@@ -443,36 +443,36 @@ describe('optimize', () => {
   ])('no file at a terminal when %s: the usage (exit 2), no paste prompt, no browser', async (_label, env) => {
     server = await startMockServer()
     const io = fakeIo({ AMDAHL_API_URL: server.url, ...env })
-    const r = await cli(io, 'optimize')
+    const r = await cli(io, 'outbound')
     expect(r.code).toBe(2)
-    expect(r.stderr).toContain('Give a file to optimize, or pipe the message on stdin.')
+    expect(r.stderr).toContain('Give a message file, or pipe the message on stdin.')
     expect(io.prompts).toEqual([])
     expect(io.opened).toEqual([])
-    expect(server.log.filter((l) => l.path.endsWith('/messages/optimize'))).toEqual([])
+    expect(server.log.filter((l) => l.path.endsWith('/messages/outbound'))).toEqual([])
   })
 })
 
-describe('optimize with no file at a terminal', () => {
+describe('outbound with no file at a terminal', () => {
   it('asks for a paste, sends it with the flags, and shows Amdahl\'s version, what it did and how to run it next time', async () => {
     const io = await loggedIn({ optimizeResult: { ok: true, message: 'Hi Sam, short.', summary: 'Tighter.', what_changed: 'Cut the opener' } })
     io.env.npm_command = 'exec'
     io.platform = 'darwin'
     io.answers.push('Hi Sam,\n\nLong draft.')
-    const r = await cli(io, 'optimize', '--channel', 'linkedin')
+    const r = await cli(io, 'outbound', '--channel', 'linkedin')
     expect(r.code).toBe(0)
     expect(io.prompts).toEqual([PASTE_PROMPT])
     expect(r.stdout).toBe('Hi Sam, short.\n')
     expect(r.stderr).toBe(
-      `Amdahl is rewriting it. This can take a minute.\n${VERSION_RULE}\nNext time: npx -y amdahl optimize draft.txt,\nor pbpaste | npx -y amdahl optimize -\n`
+      `Amdahl is rewriting it. This can take a minute.\n${VERSION_RULE}\nNext time: npx -y amdahl outbound draft.txt,\nor pbpaste | npx -y amdahl outbound -\n`
     )
-    const bodies = server!.log.filter((l) => l.path.endsWith('/messages/optimize')).map((l) => JSON.parse(l.body))
+    const bodies = server!.log.filter((l) => l.path.endsWith('/messages/outbound')).map((l) => JSON.parse(l.body))
     expect(bodies).toEqual([{ message: 'Hi Sam,\n\nLong draft.', channel: 'linkedin' }])
   })
 
   it('a pasted message that still fails a hard rule says so under the rule, before the message', async () => {
     const io = await loggedIn({ optimizeResult: { ok: true, message: 'Hi Sam, short.', incomplete: true, failed_rules: ['sources'] } })
     io.answers.push('draft')
-    const r = await cli(io, 'optimize')
+    const r = await cli(io, 'outbound')
     expect(r.code).toBe(0)
     expect(r.stderr).toContain(`${VERSION_RULE}\nIncomplete: it still fails a hard rule (sources); check before sending.\n`)
   })
@@ -481,31 +481,31 @@ describe('optimize with no file at a terminal', () => {
     server = await startMockServer()
     const io = fakeIo({ AMDAHL_API_URL: server.url })
     io.answers.push('draft')
-    const r = await cli(io, 'optimize')
+    const r = await cli(io, 'outbound')
     expect(r.code).toBe(0)
     expect(io.opened).toHaveLength(1)
     expect(r.stderr).toContain('Sign in first, then paste your message.\nNew to Amdahl? The sign-in sets up your free workspace.\nOpening your browser…\n✓ Signed in · Acme\n')
     expect(r.stdout).toBe('better: draft\n')
     // The sign-in is kept for next time.
     io.answers.push('again')
-    expect((await cli(io, 'optimize')).stdout).toBe('better: again\n')
+    expect((await cli(io, 'outbound')).stdout).toBe('better: again\n')
     expect(io.opened).toHaveLength(1)
   })
 
   it('nothing pasted sends nothing; Ctrl+C stops (exit 130)', async () => {
     const io = await loggedIn()
     io.answers.push('')
-    const r = await cli(io, 'optimize')
-    expect(r).toMatchObject({ code: 0, stdout: '', stderr: 'Nothing pasted, so nothing was sent.\nNext time: amdahl optimize draft.txt\n' })
+    const r = await cli(io, 'outbound')
+    expect(r).toMatchObject({ code: 0, stdout: '', stderr: 'Nothing pasted, so nothing was sent.\nNext time: amdahl outbound draft.txt\n' })
     io.answers.push(null)
-    expect(await cli(io, 'optimize')).toMatchObject({ code: 130, stderr: 'Stopped. Nothing changed.\n' })
-    expect(server!.log.filter((l) => l.path.endsWith('/messages/optimize'))).toEqual([])
+    expect(await cli(io, 'outbound')).toMatchObject({ code: 130, stderr: 'Stopped. Nothing changed.\n' })
+    expect(server!.log.filter((l) => l.path.endsWith('/messages/outbound'))).toEqual([])
   })
 
   it('with --json: the same JSON as a file run, and no extra lines', async () => {
     const io = await loggedIn()
     io.answers.push('draft')
-    const r = await cli(io, 'optimize', '--json')
+    const r = await cli(io, 'outbound', '--json')
     expect(r.json).toMatchObject({ ok: true, file: '-', result: { message: 'better: draft' } })
     expect(r.stderr).toBe('Amdahl is rewriting it. This can take a minute.\n')
   })
@@ -513,16 +513,16 @@ describe('optimize with no file at a terminal', () => {
   it('an ok:false result exits 1 with its reason', async () => {
     const io = await loggedIn({ optimizeResult: { ok: false, reason: 'optimizer_timeout', detail: 'Took too long.' } })
     io.answers.push('draft')
-    const r = await cli(io, 'optimize')
+    const r = await cli(io, 'outbound')
     expect(r.code).toBe(1)
-    expect(r.stderr).toContain('Not optimized (optimizer_timeout): Took too long.\n')
+    expect(r.stderr).toContain('Not written (optimizer_timeout): Took too long.\n')
   })
 
   it('a piped stdin is still read whole, with no question', async () => {
     const io = await loggedIn()
     io.stdinIsTTY = false
     io.stdinText = 'piped draft'
-    const r = await cli(io, 'optimize')
+    const r = await cli(io, 'outbound')
     expect(r.stdout).toBe('better: piped draft\n')
     expect(io.prompts).toEqual([])
   })
@@ -545,7 +545,7 @@ describe('keys edge cases', () => {
   })
 
   // QA 2026-11-17 C4: with no --preset the request names no bundle, so the
-  // server's default (Search and optimize) applies; it used to be read-only.
+  // server's default (Search and Outbound) applies; it used to be read-only.
   it('leaves the bundle to the server with no --preset, for 90 days', async () => {
     const io = await loggedIn()
     await cli(io, 'keys', 'create', '--name', 'x', '--no-browser', '--json')
@@ -555,9 +555,9 @@ describe('keys edge cases', () => {
     expect(io.opened.filter((u) => u.includes('/cli/approve'))).toEqual([])
   })
 
-  it('--preset optimize asks for the Search and optimize bundle', async () => {
+  it.each(['outbound', 'optimize'])('--preset %s asks for the Search and Outbound bundle: the new name and the old one', async (preset) => {
     const io = await loggedIn()
-    await cli(io, 'keys', 'create', '--name', 'x', '--preset', 'optimize', '--no-browser', '--json')
+    expect((await cli(io, 'keys', 'create', '--name', 'x', '--preset', preset, '--no-browser', '--json')).code).toBe(0)
     const [req] = [...server!.keyRequests.values()]
     expect(req).toMatchObject({ bundle_name: 'mcp_optimize' })
   })
@@ -585,7 +585,8 @@ describe('keys edge cases', () => {
 
   it('rejects an unknown preset or expiry', async () => {
     const io = await loggedIn()
-    expect((await cli(io, 'keys', 'create', '--name', 'x', '--preset', 'god')).code).toBe(2)
+    const bad = await cli(io, 'keys', 'create', '--name', 'x', '--preset', 'god')
+    expect([bad.code, bad.stderr]).toEqual([2, 'Error: --preset must be one of: read-only, outbound, agent, internal, admin.\n'])
     expect((await cli(io, 'keys', 'create', '--name', 'x', '--expires', 'never')).code).toBe(2)
   })
 

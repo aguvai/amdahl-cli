@@ -28,7 +28,7 @@ export const GRADE_RUN = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 /** The id the mock gives the prompt run it starts. */
 // A prompt run's id is `opt_` and 32 hex characters (2026-11-13), not a UUID.
 export const PROMPT_RUN = 'opt_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
-/** What `GET /messages/optimize/runs/:id` returns for KNOWN_RUN. */
+/** What `GET /messages/outbound/runs/:id` returns for KNOWN_RUN. */
 export const KNOWN_RUN_BODY = {
   run_id: KNOWN_RUN,
   draft: 'Hi Dana, quick note about pricing.',
@@ -155,7 +155,7 @@ export interface MockOptions {
   routedResearch?: Record<string, unknown>
   /** setup/status's `free_usage` (a self-serve workspace on its free credit). */
   freeUsage?: Record<string, unknown>
-  /** optimize_prompt refuses with this message (a 422), as the server does with no recipients on an empty workspace. */
+  /** outbound_prompt refuses with this message (a 422), as the server does with no recipients on an empty workspace. */
   promptRefusal?: string
   /** What `GET /search/overview` answers (inside `data`). */
   overview?: Record<string, unknown>
@@ -591,7 +591,7 @@ export async function startMockServer(options: MockOptions = {}): Promise<MockSe
         })
       }
 
-      if (path === '/api/platform/v1/messages/optimize/batch' && req.method === 'POST') {
+      if (path === '/api/platform/v1/messages/outbound/batch' && req.method === 'POST') {
         const input = JSON.parse(body) as { items?: Record<string, unknown>[]; idempotency_key?: string }
         const position = ++batchPosts
         options.onBatch?.(position, body)
@@ -613,7 +613,7 @@ export async function startMockServer(options: MockOptions = {}): Promise<MockSe
         return json(res, 202, { data: { ok: true, replayed: false, ...batchSummary(id, items, false) } })
       }
 
-      const batch = path.match(/^\/api\/platform\/v1\/messages\/optimize\/batches\/([^/]+)$/)
+      const batch = path.match(/^\/api\/platform\/v1\/messages\/outbound\/batches\/([^/]+)$/)
       if (batch && req.method === 'GET') {
         // A malformed id and an unknown id are one not-found, as on the real route.
         const entry = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(batch[1] ?? '') ? batches.get(batch[1] ?? '') : undefined
@@ -670,7 +670,7 @@ export async function startMockServer(options: MockOptions = {}): Promise<MockSe
         })
       }
 
-      const feedback = path.match(/^\/api\/platform\/v1\/messages\/optimize\/runs\/([^/]+)\/feedback$/)
+      const feedback = path.match(/^\/api\/platform\/v1\/messages\/outbound\/runs\/([^/]+)\/feedback$/)
       if (feedback && req.method === 'POST') {
         const input = JSON.parse(body) as Record<string, unknown>
         const problem = feedbackProblem(input)
@@ -746,7 +746,7 @@ export async function startMockServer(options: MockOptions = {}): Promise<MockSe
         return json(res, 200, { keys })
       }
 
-      if (path === '/api/platform/v1/messages/optimize' && req.method === 'POST') {
+      if (path === '/api/platform/v1/messages/outbound' && req.method === 'POST') {
         const input = JSON.parse(body) as { message?: string; mode?: string; evidence?: string; context?: unknown }
         const answered = optimizeCalls++
         if (options.optimizeHang) {
@@ -769,7 +769,7 @@ export async function startMockServer(options: MockOptions = {}): Promise<MockSe
       }
 
       // messages.optimize_prompt: starts a run at once (202) and is read with `get_prompt_run`.
-      if (path === '/api/platform/v1/messages/optimize_prompt' && req.method === 'POST') {
+      if (path === '/api/platform/v1/messages/outbound_prompt' && req.method === 'POST') {
         const input = JSON.parse(body) as { mode?: string; recipients?: { recipient: Record<string, unknown>; label?: string }[] }
         const problems = promptProblems(input)
         if (problems.length) return json(res, 400, { error: { code: 'invalid_input', message: `Input failed schema validation: ${problems[0]}`, details: { errors: problems } } })
@@ -782,7 +782,7 @@ export async function startMockServer(options: MockOptions = {}): Promise<MockSe
         })
       }
 
-      const promptRead = path.match(/^\/api\/platform\/v1\/messages\/optimize_prompt\/([^/]+)$/)
+      const promptRead = path.match(/^\/api\/platform\/v1\/messages\/outbound_prompt\/([^/]+)$/)
       if (promptRead && req.method === 'GET') {
         const entry = promptRuns.get(promptRead[1] ?? '')
         if (!entry) return err(res, 404, 'not_found', 'No prompt run with this id from you in this workspace.')
@@ -793,7 +793,7 @@ export async function startMockServer(options: MockOptions = {}): Promise<MockSe
       }
 
       // messages.get_run: one past run, read by its id by the person who made it.
-      const runRead = path.match(/^\/api\/platform\/v1\/messages\/optimize\/runs\/([^/]+)$/)
+      const runRead = path.match(/^\/api\/platform\/v1\/messages\/outbound\/runs\/([^/]+)$/)
       if (runRead && req.method === 'GET') {
         const found = runBodies.get((runRead[1] ?? '').toLowerCase())
         if (!found) return err(res, 404, 'not_found', 'No optimize run with this id from you in this workspace.')

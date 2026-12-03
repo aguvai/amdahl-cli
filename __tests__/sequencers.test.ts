@@ -157,7 +157,7 @@ describe('amdahl sequencers push', () => {
     const io = await withKey()
     const list = join(io.cwd, 'drafts.csv')
     writeFileSync(list, 'email,first_name,message\na@example.com,Ada,Hi Ada\nb@example.com,Bo,Hi Bo\n')
-    const batch = await cli(io, 'optimize', '--list', list, '--json')
+    const batch = await cli(io, 'outbound', '--list', list, '--json')
     expect(batch.code).toBe(0)
     const id = batch.json.batch_id ?? batch.json.batch?.batch_id ?? batch.json.id
     expect(typeof id).toBe('string')

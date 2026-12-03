@@ -6,7 +6,7 @@
 // an AI client are not in it; `amdahl run <id>` opens any run the person made,
 // wherever it was made.
 //
-// `amdahl run <id>`: one run, read from GET /messages/optimize/runs/:id
+// `amdahl run <id>`: one run, read from GET /messages/outbound/runs/:id
 // (`messages.get_run`): the draft the person sent and the message Amdahl
 // returned, one above the other, and what the message left out. Only the person
 // who made a run can read it; anyone else's id, another workspace's and an
@@ -47,9 +47,12 @@ function emptyRunsLines(ctx: Ctx, owner: ReturnType<typeof currentOwner>): strin
   const where = ctx.profile?.workspace.name ? ` in ${ctx.profile.workspace.name}` : owner.key ? ` with the key ${owner.key}...` : ''
   const lines = wrap(`No runs yet${where} from this computer.`)
   if (others > 0) lines.push(...wrap(`${count(others, 'run')} from this computer ${others === 1 ? 'was' : 'were'} made in another workspace or with another key. Switch with ${amdahlCommand('workspace use <slug>')}.`))
-  lines.push(...wrap(`${amdahlCommand('optimize draft.md')} makes one, and it is listed here.`))
+  lines.push(...wrap(`${amdahlCommand('outbound draft.md')} makes one, and it is listed here.`))
   return lines
 }
+
+/** A run's kind as a person reads it. The file and `--json` keep `optimize`, which older versions and scripts read. */
+const kindWord = (kind: RunRecord['kind']) => (kind === 'optimize' ? 'outbound' : kind)
 
 /** `amdahl runs [--limit <n>]`. */
 export async function runs(ctx: Ctx): Promise<number> {
@@ -71,7 +74,7 @@ export async function runs(ctx: Ctx): Promise<number> {
     out.result({}, emptyRunsLines(ctx, owner).join('\n'))
     return EXIT.ok
   }
-  const row = (r: RunRecord) => `${r.run_id}  ${minute(r.created_at)}  ${r.kind.padEnd(9)}${r.channel ?? ''}`.trimEnd()
+  const row = (r: RunRecord) => `${r.run_id}  ${minute(r.created_at)}  ${kindWord(r.kind).padEnd(9)}${r.channel ?? ''}`.trimEnd()
   const more = all.length > shown.length ? [`And ${count(all.length - shown.length, 'older run')} (all of them: add --limit ${all.length}).`] : []
   // A key's runs are its own: say which key, so a list is never read as another workspace's or a sign-in's.
   const whose = owner.key ? ` made with the key ${owner.key}...` : ''
@@ -141,7 +144,7 @@ export async function run(ctx: Ctx, args: string[]): Promise<number> {
   const credential = await resolveCredential(ctx)
   let result: Record<string, unknown>
   try {
-    result = await call(() => apiClient(ctx, credential).request<Record<string, unknown>>(`${PLATFORM}/messages/optimize/runs/${encodeURIComponent(id)}`))
+    result = await call(() => apiClient(ctx, credential).request<Record<string, unknown>>(`${PLATFORM}/messages/outbound/runs/${encodeURIComponent(id)}`))
   } catch (err) {
     if (err instanceof CliError && (err.code === 'not_found' || err.code === 'http_404')) {
       throw new CliError(err.code, `No run ${id} from you in this workspace.`, err.exit, `Only the person who made a run can open it. ${amdahlCommand('runs')} lists the ones this computer made.`)

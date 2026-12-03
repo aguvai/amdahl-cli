@@ -1,7 +1,7 @@
 // src/commands/grade.ts
 //
 // `amdahl grade <file|->`: grade a draft without rewriting it, through
-// POST /api/platform/v1/messages/optimize with `mode: "grade"`. The result has
+// POST /api/platform/v1/messages/outbound with `mode: "grade"`. The result has
 // no message: only `grade` (five rubric lines, a 1 to 5 score with `passed`
 // and `total` beside it) and `disclosures`.
 //
@@ -13,7 +13,7 @@
 //   - a grade never predicts replies, and it is one reading: both are said on
 //     every grade.
 // The score is printed as the API returns it. `--json` prints {ok, file, result}
-// as `optimize` does.
+// as `outbound` does.
 
 import { amdahlCommand } from '../command-name'
 import { resolveCredential, type Ctx } from '../context'
@@ -197,8 +197,8 @@ export async function grade(ctx: Ctx, args: string[]): Promise<number> {
     result = await optimizeOne(ctx, credential, message, base, file ?? '-')
   } catch (err) {
     // The refusal names the call by its path, which a grade shares with a rewrite: say what was asked.
-    if (err instanceof CliError && err.message.startsWith('This credential ') && err.message.includes('cannot optimize.')) {
-      throw new CliError(err.code, err.message.replace('cannot optimize.', 'cannot grade.'), err.exit, err.hint, err.detail, err.data)
+    if (err instanceof CliError && err.message.startsWith('This credential ') && err.message.includes('cannot write messages.')) {
+      throw new CliError(err.code, err.message.replace('cannot write messages.', 'cannot grade.'), err.exit, err.hint, err.detail, err.data)
     }
     throw err
   }

@@ -1,5 +1,5 @@
 // A thumbs up or down on something Amdahl returned: `amdahl feedback <id> --rating`, and the opt-in
-// "Was this useful?" line after optimize and search. Against the mock server, which refuses what the
+// "Was this useful?" line after outbound and search. Against the mock server, which refuses what the
 // real `feedback.record` refuses (strict body, known surfaces, the CLI as the client).
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -25,7 +25,7 @@ async function withKey(env: Record<string, string> = {}): Promise<FakeIo> {
 }
 
 const ratings = () => server!.log.filter((l) => l.path === '/api/platform/v1/feedback').map((l) => JSON.parse(l.body))
-const outcomes = () => server!.log.filter((l) => l.path.endsWith('/feedback') && l.path.includes('/messages/optimize/runs/'))
+const outcomes = () => server!.log.filter((l) => l.path.endsWith('/feedback') && l.path.includes('/messages/outbound/runs/'))
 
 describe('amdahl feedback --rating', () => {
   it('sends a rating as the CLI, for the key owner, with its version, and needs no --evidence', async () => {
@@ -103,7 +103,7 @@ describe('a browser sign-in', () => {
     expect(server.log.filter((l) => l.path === '/api/platform/v1/feedback')).toHaveLength(1)
     writeFileSync(join(io.homedir, 'a.md'), 'draft')
     io.answers.push('y')
-    const o = await cli(io, 'optimize', join(io.homedir, 'a.md'))
+    const o = await cli(io, 'outbound', join(io.homedir, 'a.md'))
     expect(o.code).toBe(0)
     expect(o.stderr).toContain('Could not save your rating: A rating needs an API key for now.')
     expect(o.stderr).toContain('amdahl keys create --name rating')
@@ -119,19 +119,19 @@ describe('the "Was this useful?" line', () => {
     return io
   }
 
-  it('is off by default: no question after an optimize or a search', async () => {
+  it('is off by default: no question after an Outbound run or a search', async () => {
     const io = await terminal()
     io.answers.push('n')
-    await cli(io, 'optimize', join(io.homedir, 'a.md'))
+    await cli(io, 'outbound', join(io.homedir, 'a.md'))
     await cli(io, 'search', 'pricing')
     expect(io.prompts.filter((p) => p.startsWith('Was this useful?'))).toEqual([])
     expect(ratings()).toEqual([])
   })
 
-  it('with AMDAHL_FEEDBACK_PROMPT=1 asks once after an optimize; a no asks what went wrong; Enter skips', async () => {
+  it('with AMDAHL_FEEDBACK_PROMPT=1 asks once after an Outbound run; a no asks what went wrong; Enter skips', async () => {
     const io = await terminal({ AMDAHL_FEEDBACK_PROMPT: '1' })
     io.answers.push('n', 'Too generic.')
-    const r = await cli(io, 'optimize', join(io.homedir, 'a.md'))
+    const r = await cli(io, 'outbound', join(io.homedir, 'a.md'))
     expect(r.code).toBe(0)
     expect(io.prompts).toEqual(['Was this useful? [y/n, Enter to skip] ', 'What went wrong? (Enter to skip) '])
     expect(ratings()).toHaveLength(1)
@@ -140,7 +140,7 @@ describe('the "Was this useful?" line', () => {
 
     io.prompts.length = 0
     io.answers.push('')
-    await cli(io, 'optimize', join(io.homedir, 'a.md'))
+    await cli(io, 'outbound', join(io.homedir, 'a.md'))
     expect(io.prompts).toEqual(['Was this useful? [y/n, Enter to skip] '])
     expect(ratings()).toHaveLength(1)
   })
@@ -201,7 +201,7 @@ describe('the "Was this useful?" line', () => {
   it('Ctrl+C at the question after a finished optimize does not change the exit code', async () => {
     const io = await terminal({ AMDAHL_FEEDBACK_PROMPT: '1' })
     io.answers.push(null)
-    const r = await cli(io, 'optimize', join(io.homedir, 'a.md'))
+    const r = await cli(io, 'outbound', join(io.homedir, 'a.md'))
     expect(r.code).toBe(0)
     expect(r.stderr).not.toContain('Could not save')
     expect(ratings()).toEqual([])
@@ -212,7 +212,7 @@ describe('the "Was this useful?" line', () => {
     mkdirSync(join(configPath(io), '..'), { recursive: true })
     writeFileSync(configPath(io), JSON.stringify({ version: 1, default_profile: null, profiles: {}, feedbackPrompt: true }))
     io.answers.push('y')
-    await cli(io, 'optimize', join(io.homedir, 'a.md'))
+    await cli(io, 'outbound', join(io.homedir, 'a.md'))
     expect(ratings()).toHaveLength(1)
     expect(JSON.parse(readFileSync(configPath(io), 'utf8')).feedbackPrompt).toBe(true)
 
@@ -220,7 +220,7 @@ describe('the "Was this useful?" line', () => {
     mkdirSync(join(configPath(off), '..'), { recursive: true })
     writeFileSync(configPath(off), JSON.stringify({ version: 1, default_profile: null, profiles: {}, feedbackPrompt: true }))
     off.answers.push('y')
-    await cli(off, 'optimize', join(off.homedir, 'a.md'))
+    await cli(off, 'outbound', join(off.homedir, 'a.md'))
     expect(off.prompts).toEqual([])
   })
 
@@ -228,21 +228,21 @@ describe('the "Was this useful?" line', () => {
     const env = { AMDAHL_FEEDBACK_PROMPT: '1' }
     const json = await terminal(env)
     json.answers.push('y')
-    expect((await cli(json, 'optimize', join(json.homedir, 'a.md'), '--json')).code).toBe(0)
+    expect((await cli(json, 'outbound', join(json.homedir, 'a.md'), '--json')).code).toBe(0)
     expect(json.prompts).toEqual([])
 
     const piped = await terminal(env)
     piped.stdoutIsTTY = false
     piped.answers.push('y')
-    await cli(piped, 'optimize', join(piped.homedir, 'a.md'))
+    await cli(piped, 'outbound', join(piped.homedir, 'a.md'))
     expect(piped.prompts).toEqual([])
 
     const ci = await terminal({ ...env, CI: 'true' })
-    await cli(ci, 'optimize', join(ci.homedir, 'a.md'))
+    await cli(ci, 'outbound', join(ci.homedir, 'a.md'))
     expect(ci.prompts).toEqual([])
 
     const quiet = await terminal({ ...env, AMDAHL_NO_PROMPT: '1' })
-    await cli(quiet, 'optimize', join(quiet.homedir, 'a.md'))
+    await cli(quiet, 'outbound', join(quiet.homedir, 'a.md'))
     expect(quiet.prompts).toEqual([])
     expect(ratings()).toEqual([])
   })

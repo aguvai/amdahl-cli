@@ -38,7 +38,7 @@ const COMMANDS: Record<string, Handler> = {
   whoami: (ctx) => whoami(ctx),
   'auth token': (ctx) => authToken(ctx),
   status: (ctx) => status(ctx),
-  optimize,
+  outbound: optimize,
   grade,
   sequence,
   prompt,
@@ -127,7 +127,10 @@ export async function runCli(argv: string[], io: Io): Promise<number> {
     }
     const handler = COMMANDS[parsed.command]
     if (!handler) throw new CliError('usage', `Unknown command ${parsed.command}`, EXIT.usage)
+    // Once, before anything the command prints, and on stderr: stdout stays what a script parses.
+    if (parsed.oldName) io.stderr(`\`${parsed.oldName}\` is now \`${amdahlCommand(parsed.command)}\`. The old name still works.\n`)
     const ctx = createCtx(io, out, parsed.flags)
+    ctx.oldName = parsed.oldName
     return await handler(ctx, parsed.args)
   } catch (err) {
     const e = err instanceof CliError ? err : toCliError(err)

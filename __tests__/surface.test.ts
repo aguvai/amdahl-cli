@@ -1,6 +1,6 @@
 // The commands that make the terminal a full way in: search (and the research
-// it starts), connections, connect, open, the list optimize, feedback, sent,
-// and the next steps status and optimize print. All against the mock server.
+// it starts), connections, connect, open, the Outbound batch, feedback, sent,
+// and the next steps status and outbound print. All against the mock server.
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -347,14 +347,14 @@ describe('connect and open launch a browser only for a person at a terminal', ()
   })
 })
 
-describe('optimize --list', () => {
+describe('outbound --list', () => {
   it('sends a CSV as one batch with the flags as defaults, shows progress and writes the results beside it', async () => {
     const io = await signedIn({ batchPolls: 2 })
     const list = join(io.cwd, 'drafts.csv')
     writeFileSync(list, 'item_id,message,facts\ndana,"Hi Dana, quick one",Dana runs ops\nsam,"Hi Sam\nsecond line","Sam is new\nSam likes golf"\n')
-    const r = await cli(io, 'optimize', '--list', list, '--channel', 'linkedin')
+    const r = await cli(io, 'outbound', '--list', list, '--channel', 'linkedin')
     expect(r.code).toBe(0)
-    expect(sentBody('/api/platform/v1/messages/optimize/batch')).toEqual({
+    expect(sentBody('/api/platform/v1/messages/outbound/batch')).toEqual({
       items: [
         { item_id: 'dana', message: 'Hi Dana, quick one', context: { facts: ['Dana runs ops'] }, channel: 'linkedin' },
         { item_id: 'sam', message: 'Hi Sam\nsecond line', context: { facts: ['Sam is new', 'Sam likes golf'] }, channel: 'linkedin' },
@@ -364,10 +364,10 @@ describe('optimize --list', () => {
     expect(r.stderr).toBe(
       [
         `Queued 2 messages as batch ${id}.`,
-        `Ctrl+C stops waiting, not the batch. To pick it up later: amdahl optimize --list ${list} --batch ${id}`,
+        `Ctrl+C stops waiting, not the batch. To pick it up later: amdahl outbound --list ${list} --batch ${id}`,
         'Queued behind 3 items, about 5 min left',
         '2 of 2 done',
-        '2 of 2 messages optimized.',
+        '2 of 2 messages written.',
         `Sent one? amdahl sent ${batchRun(0)}`,
         `Or say how it went: amdahl feedback ${batchRun(0)}`,
         '',
@@ -386,9 +386,9 @@ describe('optimize --list', () => {
     const io = await signedIn()
     const list = join(io.cwd, 'drafts.jsonl')
     writeFileSync(list, '{"message":"one","evidence":"workspace"}\n\n{"message":"two"}\n')
-    const r = await cli(io, 'optimize', '--list', list, '--json', '--evidence', 'off')
+    const r = await cli(io, 'outbound', '--list', list, '--json', '--evidence', 'off')
     expect(r.code).toBe(0)
-    expect(sentBody('/api/platform/v1/messages/optimize/batch').items).toEqual([
+    expect(sentBody('/api/platform/v1/messages/outbound/batch').items).toEqual([
       { message: 'one', evidence: 'workspace' },
       { message: 'two', evidence: 'off' },
     ])
@@ -400,7 +400,7 @@ describe('optimize --list', () => {
     const io = await signedIn()
     const list = join(io.cwd, 'many.jsonl')
     writeFileSync(list, Array.from({ length: 130 }, (_, i) => JSON.stringify({ message: `m${i}` })).join('\n'))
-    expect((await cli(io, 'optimize', '--list', list)).code).toBe(0)
+    expect((await cli(io, 'outbound', '--list', list)).code).toBe(0)
     const lines = readFileSync(join(io.cwd, 'many.optimized.jsonl'), 'utf8').trim().split('\n')
     expect(lines).toHaveLength(130)
     expect(JSON.parse(lines[129] ?? '{}')).toMatchObject({ index: 129, result: { message: 'better: m129' } })
@@ -410,9 +410,9 @@ describe('optimize --list', () => {
     const io = await signedIn({ batchFailures: [1] })
     const list = join(io.cwd, 'd.csv')
     writeFileSync(list, 'message\na\nb\n')
-    const r = await cli(io, 'optimize', '--list', list)
+    const r = await cli(io, 'outbound', '--list', list)
     expect(r.code).toBe(1)
-    expect(r.stderr).toContain('1 of 2 messages optimized, 1 failed.')
+    expect(r.stderr).toContain('1 of 2 messages written, 1 failed.')
     expect(parseCsv(readFileSync(join(io.cwd, 'd.optimized.csv'), 'utf8')).rows[2]).toEqual(['b', '', 'failed', '', '', 'optimizer_error: It failed.'])
   })
 
@@ -420,22 +420,22 @@ describe('optimize --list', () => {
     const io = await signedIn()
     const list = join(io.cwd, 'd.csv')
     writeFileSync(list, 'message,channel\nhi\n')
-    expect((await cli(io, 'optimize', '--list', list)).stderr).toContain('Line 2 of')
+    expect((await cli(io, 'outbound', '--list', list)).stderr).toContain('Line 2 of')
     writeFileSync(list, 'message\n')
-    expect((await cli(io, 'optimize', '--list', list)).stderr).toContain('has no messages.')
+    expect((await cli(io, 'outbound', '--list', list)).stderr).toContain('has no messages.')
     writeFileSync(join(io.cwd, 'x.jsonl'), '{"message":"a"}\nnot json\n')
-    expect((await cli(io, 'optimize', '--list', join(io.cwd, 'x.jsonl'))).stderr).toContain('Line 2 of')
-    expect(requests('/messages/optimize/batch')).toEqual([])
+    expect((await cli(io, 'outbound', '--list', join(io.cwd, 'x.jsonl'))).stderr).toContain('Line 2 of')
+    expect(requests('/messages/outbound/batch')).toEqual([])
   })
 
   it('ignores columns it does not read, names them in one line, and copies them to the results in their original place', async () => {
     const io = await signedIn()
     const list = join(io.cwd, 'crm.csv')
     writeFileSync(list, 'Company,Message,Email,facts,Notes\nAcme,"Hi Dana, quick one",dana@acme.com,Dana runs ops,"call back, Friday"\nBeta,Hi Sam,sam@beta.io,,\n')
-    const r = await cli(io, 'optimize', '--list', list)
+    const r = await cli(io, 'outbound', '--list', list)
     expect(r.code).toBe(0)
     // Only what Amdahl reads is sent: the CRM's own columns are not.
-    expect(sentBody('/api/platform/v1/messages/optimize/batch')).toEqual({
+    expect(sentBody('/api/platform/v1/messages/outbound/batch')).toEqual({
       items: [{ message: 'Hi Dana, quick one', context: { facts: ['Dana runs ops'] } }, { message: 'Hi Sam' }],
     })
     expect(r.stderr).toContain('Kept as they are in the results (not sent to Amdahl): Company, Email, Notes.\n')
@@ -475,10 +475,10 @@ describe('optimize --list', () => {
     const list = join(io.cwd, 'crm.csv')
     // A CRM export's own Notes column keeps its name; Amdahl's takes amdahl_.
     writeFileSync(list, 'message,Notes\na,mine\nb,\nc,\n')
-    const r = await cli(io, 'optimize', '--list', list)
+    const r = await cli(io, 'outbound', '--list', list)
     expect(r.code).toBe(0)
     expect(r.stderr).toContain(
-      '3 of 3 messages optimized.\nIncomplete: 2 messages still fail a hard rule (ask, length, sources); check them before sending. The results say which under incomplete and failed_rules.\n'
+      '3 of 3 messages written.\nIncomplete: 2 messages still fail a hard rule (ask, length, sources); check them before sending. The results say which under incomplete and failed_rules.\n'
     )
     expect(parseCsv(readFileSync(join(io.cwd, 'crm.optimized.csv'), 'utf8')).rows).toEqual([
       ['message', 'Notes', 'optimized_message', 'status', 'summary', 'run_id', 'error', 'incomplete', 'failed_rules', 'amdahl_notes'],
@@ -494,7 +494,7 @@ describe('optimize --list', () => {
     })
     const list = join(io.cwd, 'd.jsonl')
     writeFileSync(list, '{"message":"a"}\n{"message":"b"}\n')
-    const r = await cli(io, 'optimize', '--list', list)
+    const r = await cli(io, 'outbound', '--list', list)
     expect(r.stderr).toContain('Incomplete: 1 message still fails a hard rule; check it before sending.')
     const lines = readFileSync(join(io.cwd, 'd.optimized.jsonl'), 'utf8').trim().split('\n')
     expect(JSON.parse(lines[1] ?? '{}')).toMatchObject({ index: 1, result: { incomplete: true } })
@@ -504,7 +504,7 @@ describe('optimize --list', () => {
     const io = await signedIn()
     const list = join(io.cwd, 'd.csv')
     writeFileSync(list, 'message\na\n')
-    const r = await cli(io, 'optimize', '--list', list)
+    const r = await cli(io, 'outbound', '--list', list)
     expect(r.stderr).not.toContain('Incomplete')
     expect(parseCsv(readFileSync(join(io.cwd, 'd.optimized.csv'), 'utf8')).rows[0]).toEqual(['message', 'optimized_message', 'status', 'summary', 'run_id', 'error'])
   })
@@ -513,7 +513,7 @@ describe('optimize --list', () => {
     const io = await signedIn()
     const list = join(io.cwd, 'x.csv')
     writeFileSync(list, 'id,status,run_id,message\n1,open,mine,Hi\n')
-    await cli(io, 'optimize', '--list', list)
+    await cli(io, 'outbound', '--list', list)
     const rows = parseCsv(readFileSync(join(io.cwd, 'x.optimized.csv'), 'utf8')).rows
     expect(rows[0]).toEqual(['id', 'status', 'run_id', 'message', 'optimized_message', 'amdahl_status', 'summary', 'amdahl_run_id', 'error'])
     expect(rows[1]?.slice(0, 4)).toEqual(['1', 'open', 'mine', 'Hi'])
@@ -526,30 +526,30 @@ describe('optimize --list', () => {
     const io = await signedIn()
     const list = join(io.cwd, 'h.csv')
     writeFileSync(list, 'Company,Email\nAcme,a@b.c\n')
-    const missing = await cli(io, 'optimize', '--list', list)
+    const missing = await cli(io, 'outbound', '--list', list)
     expect(missing.code).toBe(2)
     expect(missing.stderr).toBe(
       `Error: ${list} needs a "message" column.\n` +
         'The first row must name the columns. Required: message. Read: item_id, channel, evidence, on_unsupported, facts, rules. Any other column is copied to the results as it is.\n'
     )
     writeFileSync(list, 'message,Message\na,b\n')
-    expect((await cli(io, 'optimize', '--list', list)).stderr).toBe(`Error: ${list} has the column "message" twice.\n`)
+    expect((await cli(io, 'outbound', '--list', list)).stderr).toBe(`Error: ${list} has the column "message" twice.\n`)
     // No header row: the first message is read as the header, which has no message column.
     writeFileSync(list, `${'Hi Dana I saw your talk and wanted to ask about your data stack '.repeat(3)}\nsecond\n`)
-    const headerless = await cli(io, 'optimize', '--list', list)
+    const headerless = await cli(io, 'outbound', '--list', list)
     expect(headerless.code).toBe(2)
     expect(headerless.stderr).toContain('needs a "message" column.')
-    expect(requests('/messages/optimize/batch')).toEqual([])
+    expect(requests('/messages/outbound/batch')).toEqual([])
     // Seven ignored columns: six are named, the rest are counted.
     writeFileSync(list, 'a,b,c,d,e,f,g,message\n1,2,3,4,5,6,7,Hi\n')
-    expect((await cli(io, 'optimize', '--list', list, '--no-wait')).stderr).toContain('Kept as they are in the results (not sent to Amdahl): a, b, c, d, e, f and 1 more.')
+    expect((await cli(io, 'outbound', '--list', list, '--no-wait')).stderr).toContain('Kept as they are in the results (not sent to Amdahl): a, b, c, d, e, f and 1 more.')
   })
 
   it('a refused item names its line in the list', async () => {
     const io = await signedIn()
     const list = join(io.cwd, 'x.jsonl')
     writeFileSync(list, '{"message":"a"}\n\n{"channel":"email"}\n')
-    const r = await cli(io, 'optimize', '--list', list)
+    const r = await cli(io, 'outbound', '--list', list)
     expect(r.code).toBe(1)
     expect(r.stderr).toBe(`Error: Input failed schema validation: $.items[1].message: Required\nitems[1] is line 3 of ${list}.\n`)
   })
@@ -558,24 +558,24 @@ describe('optimize --list', () => {
     const io = await signedIn()
     const list = join(io.cwd, 'd.csv')
     writeFileSync(list, 'message\na\n')
-    const queued = await cli(io, 'optimize', '--list', list, '--no-wait')
+    const queued = await cli(io, 'outbound', '--list', list, '--no-wait')
     expect(queued.code).toBe(0)
     const id = /batch (\S+)\./.exec(queued.stdout)?.[1] ?? ''
-    expect(queued.stdout).toBe(`Queued 1 message as batch ${id}.\nGet the results: amdahl optimize --list ${list} --batch ${id}\n`)
+    expect(queued.stdout).toBe(`Queued 1 message as batch ${id}.\nGet the results: amdahl outbound --list ${list} --batch ${id}\n`)
     expect(requests(`/batches/${id}`)).toEqual([])
-    const picked = await cli(io, 'optimize', '--list', list, '--batch', id)
+    const picked = await cli(io, 'outbound', '--list', list, '--batch', id)
     expect(picked.code).toBe(0)
-    expect(requests('/messages/optimize/batch')).toHaveLength(1)
+    expect(requests('/messages/outbound/batch')).toHaveLength(1)
     expect(readFileSync(join(io.cwd, 'd.optimized.csv'), 'utf8')).toContain('better: a')
     // With no list, the items go to <id>.optimized.jsonl here.
-    expect((await cli(io, 'optimize', '--batch', id)).stdout).toBe(`Results: ${join(io.cwd, `${id}.optimized.jsonl`)}\n`)
+    expect((await cli(io, 'outbound', '--batch', id)).stdout).toBe(`Results: ${join(io.cwd, `${id}.optimized.jsonl`)}\n`)
   })
 
   it('starts a results cell that a spreadsheet would run as a formula with a quote', async () => {
     const io = await signedIn({ batchMessage: '+cmd|calc' })
     const list = join(io.cwd, 'f.csv')
     writeFileSync(list, 'item_id,message\n-5,=1+1\nok,"@me and a normal one"\n')
-    expect((await cli(io, 'optimize', '--list', list)).code).toBe(0)
+    expect((await cli(io, 'outbound', '--list', list)).code).toBe(0)
     expect(parseCsv(readFileSync(join(io.cwd, 'f.optimized.csv'), 'utf8')).rows.slice(1)).toEqual([
       ["'-5", "'=1+1", "'+cmd|calc", 'done', 'Tighter opener.', batchRun(0), ''],
       ['ok', "'@me and a normal one", "'+cmd|calc", 'done', 'Tighter opener.', batchRun(1), ''],
@@ -591,33 +591,33 @@ describe('optimize --list', () => {
     const out = join(io.cwd, 'd.optimized.csv')
     writeFileSync(list, 'message\na\n')
     writeFileSync(out, 'keep me\n')
-    const r = await cli(io, 'optimize', '--list', list)
+    const r = await cli(io, 'outbound', '--list', list)
     expect(r.code).toBe(2)
     expect(r.stderr).toBe(`Error: ${out} already exists.\nMove it, or add --force to replace it.\n`)
     expect(readFileSync(out, 'utf8')).toBe('keep me\n')
-    expect(requests('/messages/optimize/batch')).toEqual([])
+    expect(requests('/messages/outbound/batch')).toEqual([])
     // --json writes no file, and --no-wait writes none yet: neither is refused.
-    expect((await cli(io, 'optimize', '--list', list, '--json')).code).toBe(0)
-    expect((await cli(io, 'optimize', '--list', list, '--no-wait')).code).toBe(0)
+    expect((await cli(io, 'outbound', '--list', list, '--json')).code).toBe(0)
+    expect((await cli(io, 'outbound', '--list', list, '--no-wait')).code).toBe(0)
     expect(readFileSync(out, 'utf8')).toBe('keep me\n')
-    const forced = await cli(io, 'optimize', '--list', list, '--force')
+    const forced = await cli(io, 'outbound', '--list', list, '--force')
     expect(forced.code).toBe(0)
     expect(readFileSync(out, 'utf8')).toContain('better: a')
     // A pickup is refused the same way, before it reads the batch.
-    const id = /batch (\S+)\./.exec((await cli(io, 'optimize', '--list', list, '--no-wait')).stdout)?.[1] ?? ''
+    const id = /batch (\S+)\./.exec((await cli(io, 'outbound', '--list', list, '--no-wait')).stdout)?.[1] ?? ''
     const reads = requests('/batches/').length
-    expect((await cli(io, 'optimize', '--list', list, '--batch', id)).code).toBe(2)
+    expect((await cli(io, 'outbound', '--list', list, '--batch', id)).code).toBe(2)
     expect(requests('/batches/').length).toBe(reads)
-    expect((await cli(io, 'optimize', '--batch', id)).code).toBe(0)
-    expect((await cli(io, 'optimize', '--batch', id)).code).toBe(2)
+    expect((await cli(io, 'outbound', '--batch', id)).code).toBe(0)
+    expect((await cli(io, 'outbound', '--batch', id)).code).toBe(2)
   })
 
   it('--force and --no-wait mean nothing without a list, and --no-wait nothing with --batch', async () => {
     const io = await signedIn()
     const file = join(io.cwd, 'm.md')
     writeFileSync(file, 'draft')
-    expect((await cli(io, 'optimize', file, '--force')).stderr).toBe('Error: --force goes with --list <file>.\n')
-    const batch = await cli(io, 'optimize', '--batch', 'b1', '--no-wait')
+    expect((await cli(io, 'outbound', file, '--force')).stderr).toBe('Error: --force goes with --list <file>.\n')
+    const batch = await cli(io, 'outbound', '--batch', 'b1', '--no-wait')
     expect(batch).toMatchObject({ code: 2, stderr: 'Error: --no-wait does nothing with --batch: it only queues a new list.\n' })
     expect(requests('/batches/')).toEqual([])
   })
@@ -626,14 +626,14 @@ describe('optimize --list', () => {
     const io = await signedIn()
     const two = join(io.cwd, 'two.csv')
     writeFileSync(two, 'message\na\nb\n')
-    const id = /batch (\S+)\./.exec((await cli(io, 'optimize', '--list', two, '--no-wait')).stdout)?.[1] ?? ''
+    const id = /batch (\S+)\./.exec((await cli(io, 'outbound', '--list', two, '--no-wait')).stdout)?.[1] ?? ''
     const three = join(io.cwd, 'three.csv')
     writeFileSync(three, 'message\na\nb\nc\n')
-    const r = await cli(io, 'optimize', '--list', three, '--batch', id)
+    const r = await cli(io, 'outbound', '--list', three, '--batch', id)
     expect(r.code).toBe(2)
     expect(r.stderr).toBe(`Error: ${three} has 3 messages, but batch ${id} has 2 items.\nUse the same list you queued the batch from.\n`)
     expect(existsSync(join(io.cwd, 'three.optimized.csv'))).toBe(false)
-    expect((await cli(io, 'optimize', '--list', two, '--batch', id)).code).toBe(0)
+    expect((await cli(io, 'outbound', '--list', two, '--batch', id)).code).toBe(0)
     expect(readFileSync(join(io.cwd, 'two.optimized.csv'), 'utf8')).toContain('better: b')
   })
 
@@ -641,32 +641,32 @@ describe('optimize --list', () => {
     const io = await signedIn()
     const list = join(io.cwd, 'big.jsonl')
     writeFileSync(list, Array.from({ length: 501 }, (_, i) => JSON.stringify({ message: `m${i}` })).join('\n'))
-    const r = await cli(io, 'optimize', '--list', list)
+    const r = await cli(io, 'outbound', '--list', list)
     expect(r.code).toBe(2)
     expect(r.stderr).toBe(`Error: A batch takes at most 500 messages, and ${list} has 501.\nSplit the list into files of 500 or fewer, and run each one.\n`)
-    expect(requests('/messages/optimize/batch')).toEqual([])
+    expect(requests('/messages/outbound/batch')).toEqual([])
     writeFileSync(list, Array.from({ length: 500 }, (_, i) => JSON.stringify({ message: `m${i}` })).join('\n'))
-    expect((await cli(io, 'optimize', '--list', list, '--no-wait')).code).toBe(0)
+    expect((await cli(io, 'outbound', '--list', list, '--no-wait')).code).toBe(0)
   })
 
   it('quotes the list path in the pick-up line, and refuses a --batch id that is not a batch id before it reaches a path', async () => {
     const io = await signedIn()
     const list = join(io.cwd, "my drafts, v2's.csv")
     writeFileSync(list, 'message\na\n')
-    const queued = await cli(io, 'optimize', '--list', list, '--no-wait')
+    const queued = await cli(io, 'outbound', '--list', list, '--no-wait')
     const id = /batch (\S+)\./.exec(queued.stdout)?.[1] ?? ''
-    expect(queued.stdout).toBe(`Queued 1 message as batch ${id}.\nGet the results: amdahl optimize --list '${list.replace(/'/g, `'\\''`)}' --batch ${id}\n`)
+    expect(queued.stdout).toBe(`Queued 1 message as batch ${id}.\nGet the results: amdahl outbound --list '${list.replace(/'/g, `'\\''`)}' --batch ${id}\n`)
     const plain = join(io.cwd, 'plain.csv')
     writeFileSync(plain, 'message\na\n')
-    expect((await cli(io, 'optimize', '--list', plain, '--no-wait')).stdout).toContain(`--list ${plain} --batch`)
+    expect((await cli(io, 'outbound', '--list', plain, '--no-wait')).stdout).toContain(`--list ${plain} --batch`)
     const before = server!.log.length
     for (const bad of ['../x', 'b1', `${id}/../x`, '..%2Fx', '']) {
-      const r = await cli(io, 'optimize', '--batch', bad)
+      const r = await cli(io, 'outbound', '--batch', bad)
       expect(r.code).toBe(2)
     }
-    expect((await cli(io, 'optimize', '--batch', '../x')).stderr).toBe('Error: --batch needs a batch id: a UUID like the one `amdahl optimize --list` printed.\n')
+    expect((await cli(io, 'outbound', '--batch', '../x')).stderr).toBe('Error: --batch needs a batch id: a UUID like the one `amdahl outbound --list` printed.\n')
     expect(server!.log.length).toBe(before)
-    expect((await cli(io, 'optimize', '--list', '')).stderr).toBe('Error: --list needs a file.\n')
+    expect((await cli(io, 'outbound', '--list', '')).stderr).toBe('Error: --list needs a file.\n')
     expect(shellWord('C:\\my files\\d.csv', 'win32')).toBe('"C:\\my files\\d.csv"')
     expect(shellWord('/tmp/a.csv', 'linux')).toBe('/tmp/a.csv')
   })
@@ -675,11 +675,11 @@ describe('optimize --list', () => {
     const io = await signedIn()
     const file = join(io.cwd, 'd.csv')
     writeFileSync(file, 'message\na\n')
-    const one = await cli(io, 'optimize', file, '--json')
+    const one = await cli(io, 'outbound', file, '--json')
     expect(one.json).toMatchObject({ ok: true, file, result: { message: 'better: message\na\n' } })
-    expect((await cli(io, 'optimize', file, '--list', file)).code).toBe(2)
-    expect((await cli(io, 'optimize', file, '--no-wait')).code).toBe(2)
-    expect(requests('/messages/optimize/batch')).toEqual([])
+    expect((await cli(io, 'outbound', file, '--list', file)).code).toBe(2)
+    expect((await cli(io, 'outbound', file, '--no-wait')).code).toBe(2)
+    expect(requests('/messages/outbound/batch')).toEqual([])
   })
 
   it('parses and writes CSV: quotes, commas, line breaks, CRLF and a BOM', () => {
@@ -702,7 +702,7 @@ describe('feedback and sent', () => {
     writeFileSync(text, 'Hi Dana, as sent')
     const r = await cli(io, 'feedback', KNOWN_RUN, '--evidence', 'did_it_myself', '--outcome', 'used_with_edits', '--sent-text', text, '--comment', 'Too formal')
     expect(r.code).toBe(0)
-    expect(sentBody(`/api/platform/v1/messages/optimize/runs/${KNOWN_RUN}/feedback`)).toEqual({
+    expect(sentBody(`/api/platform/v1/messages/outbound/runs/${KNOWN_RUN}/feedback`)).toEqual({
       evidence: 'did_it_myself',
       sent_text: 'Hi Dana, as sent',
       comment: 'Too formal',
@@ -863,14 +863,14 @@ describe('feedback and sent', () => {
     expect((await cli(io, 'search', emoji(5000))).code).toBe(0)
     // The mock counts the same way, so a body the server would refuse is refused there too.
     const post = (path: string, body: unknown) => fetch(`${server!.url}/api/platform/v1${path}`, { method: 'POST', headers: { Authorization: `Bearer ${API_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.status)
-    expect(await post(`/messages/optimize/runs/${KNOWN_RUN}/feedback`, { evidence: 'inferred', comment: emoji(1001) })).toBe(400)
-    expect(await post(`/messages/optimize/runs/${KNOWN_RUN}/feedback`, { evidence: 'inferred', comment: emoji(1000) })).toBe(200)
+    expect(await post(`/messages/outbound/runs/${KNOWN_RUN}/feedback`, { evidence: 'inferred', comment: emoji(1001) })).toBe(400)
+    expect(await post(`/messages/outbound/runs/${KNOWN_RUN}/feedback`, { evidence: 'inferred', comment: emoji(1000) })).toBe(200)
     expect(await post('/search/query', { query: emoji(5001) })).toBe(400)
     expect(await post('/search/query', { query: emoji(5000) })).toBe(200)
     const item = { run_id: KNOWN_RUN, provider: 'other', channel: 'email', sent_as: 'returned', sent_at: new Date().toISOString() }
     expect(await post('/messages/report_send', { items: [{ ...item, provider_send_id: emoji(129) }] })).toBe(400)
     expect(await post('/messages/report_send', { items: [{ ...item, provider_send_id: emoji(128) }] })).toBe(200)
-    expect(await post('/messages/optimize/batch', { items: [{ message: emoji(5001) }] })).toBe(400)
+    expect(await post('/messages/outbound/batch', { items: [{ message: emoji(5001) }] })).toBe(400)
   })
 
   it('--sent-at needs an uppercase T and Z, as the server does; the mock refuses lowercase too', async () => {
@@ -906,14 +906,14 @@ describe('feedback and sent', () => {
     expect((await post('/messages/report_send', { items: [] }))?.status).toBe(400)
     expect((await post('/messages/report_send', { items: Array.from({ length: 101 }, () => ({ ...item, provider_send_id: 'x' })) }))?.status).toBe(400)
     // feedback: evidence, and one of the rest.
-    expect((await post(`/messages/optimize/runs/${KNOWN_RUN}/feedback`, { outcome: 'used' }))?.status).toBe(400)
-    expect((await post(`/messages/optimize/runs/${KNOWN_RUN}/feedback`, { evidence: 'inferred' }))?.status).toBe(400)
+    expect((await post(`/messages/outbound/runs/${KNOWN_RUN}/feedback`, { outcome: 'used' }))?.status).toBe(400)
+    expect((await post(`/messages/outbound/runs/${KNOWN_RUN}/feedback`, { evidence: 'inferred' }))?.status).toBe(400)
     // search: a query, and a limit that is a positive whole number.
     expect((await post('/search/query', { answer: true }))?.status).toBe(400)
     expect((await post('/search/query', { query: 'x', limit: 0 }))?.status).toBe(400)
     // batch: strict keys at every level, the 500 cap, enums, ids, and context limits.
     const ok = { message: 'a' }
-    const batch = (body: unknown) => post('/messages/optimize/batch', body)
+    const batch = (body: unknown) => post('/messages/outbound/batch', body)
     expect((await batch({ items: [ok], extra: 1 }))?.status).toBe(400)
     expect((await batch({ items: [{ ...ok, typo: 1 }] }))?.status).toBe(400)
     expect((await batch({ items: [] }))?.status).toBe(400)
@@ -934,8 +934,8 @@ describe('next steps', () => {
     server!.options.noConnections = true
     server!.options.blocker = 'quota_exhausted'
     const empty = await cli(io, 'status')
-    expect(empty.stdout).toContain('Optimize:   blocked (quota_exhausted)\n')
-    expect(empty.stdout).toContain('            The monthly optimize quota is used up. It resets on Dec 1, 2026.\n')
+    expect(empty.stdout).toContain('Outbound:   blocked (quota_exhausted)\n')
+    expect(empty.stdout).toContain('            The monthly Outbound quota is used up. It resets on Dec 1, 2026.\n')
     expect(empty.stdout).toContain('Connections: none yet\n  Connect your CRM or call recorder: amdahl connect\n')
     server!.options.blocker = 'role_too_low'
     expect((await cli(io, 'status')).stdout).toContain('Ask a workspace admin to raise it.')
@@ -944,23 +944,23 @@ describe('next steps', () => {
     expect(Object.keys(json.json).sort()).toEqual(['caller', 'connections', 'ok', 'optimize', 'source', 'workspace'])
   })
 
-  it('optimize on a workspace with no data connected ends with one line on connecting it; --json does not', async () => {
+  it('outbound on a workspace with no data connected ends with one line on connecting it; --json does not', async () => {
     const io = await signedIn({ noConnections: true })
     const file = join(io.cwd, 'a.md')
     writeFileSync(file, 'draft')
-    const r = await cli(io, 'optimize', file)
+    const r = await cli(io, 'outbound', file)
     expect(r.code).toBe(0)
     expect(r.stderr).toBe('Tighter opener.\nRun: r1\nSent it? amdahl sent r1\nOr say how it went: amdahl feedback r1\nConnect calls or a CRM so Amdahl checks claims against them: amdahl connect\n')
     const before = requests('/setup/status').length
-    const json = await cli(io, 'optimize', file, '--json')
+    const json = await cli(io, 'outbound', file, '--json')
     expect(json.stderr).toBe('')
     expect(requests('/setup/status').length).toBe(before)
     server!.options.noConnections = false
-    expect((await cli(io, 'optimize', file)).stderr).toBe('Tighter opener.\nRun: r1\nSent it? amdahl sent r1\nOr say how it went: amdahl feedback r1\n')
+    expect((await cli(io, 'outbound', file)).stderr).toBe('Tighter opener.\nRun: r1\nSent it? amdahl sent r1\nOr say how it went: amdahl feedback r1\n')
   })
 })
 
-describe('the optimize no-data line is only for a person at a terminal', () => {
+describe('the outbound no-data line is only for a person at a terminal', () => {
   // A workspace with no data, and a result that says so itself: both ways to the line are shut.
   const noData = { noConnections: true, optimizeResult: { ok: true, message: 'Hi', summary: 'Tighter.', run_id: 'r1', setup_needed: { reason: 'no_sources_connected', message: 'x', connect_url: 'y' } } }
 
@@ -976,12 +976,12 @@ describe('the optimize no-data line is only for a person at a terminal', () => {
     const file = join(io.cwd, 'a.md')
     writeFileSync(file, 'draft')
     const before = requests('/setup/status').length
-    const r = await cli(io, 'optimize', file)
+    const r = await cli(io, 'outbound', file)
     expect(r.code).toBe(0)
     expect(r.stderr).not.toContain('amdahl connect')
     io.stdinIsTTY = false
     io.stdinText = 'draft'
-    expect((await cli(io, 'optimize', '-')).stderr).not.toContain('amdahl connect')
+    expect((await cli(io, 'outbound', '-')).stderr).not.toContain('amdahl connect')
     expect(requests('/setup/status').length).toBe(before)
   })
 
@@ -989,9 +989,9 @@ describe('the optimize no-data line is only for a person at a terminal', () => {
     const io = await signedIn(noData)
     const file = join(io.cwd, 'a.md')
     writeFileSync(file, 'draft')
-    const r = await cli(io, 'optimize', file)
+    const r = await cli(io, 'outbound', file)
     expect(r.stderr).toContain('Connect calls or a CRM so Amdahl checks claims against them: amdahl connect')
-    expect((await cli(io, 'optimize', file, '--json')).stderr).toBe('')
+    expect((await cli(io, 'outbound', file, '--json')).stderr).toBe('')
   })
 })
 

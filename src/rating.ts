@@ -2,7 +2,7 @@
 //
 // A thumbs up or down on something Amdahl returned: `POST /feedback` (the `feedback.record`
 // operation). The row is for the key's own owner; the CLI says it is the CLI (`client: 'cli'`) and
-// which version. `amdahl feedback --rating` sends one, and the opt-in prompt after `optimize` and
+// which version. `amdahl feedback --rating` sends one, and the opt-in prompt after `outbound` and
 // `search` sends one too. Never the message or the question: only the id of what was rated, the
 // rating, and the comment a person typed.
 

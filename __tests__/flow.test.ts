@@ -1,5 +1,5 @@
 // The whole CLI against a mock Amdahl server: login -> whoami -> status ->
-// keys create -> keys list -> keys revoke -> optimize -> logout, each with
+// keys create -> keys list -> keys revoke -> outbound -> logout, each with
 // --json, checking the contract's output shapes, exit codes, file modes and
 // that the key secret never leaves the process.
 
@@ -127,7 +127,7 @@ describe('login -> keys -> logout', () => {
     // optimize
     io.stdinIsTTY = false
     io.stdinText = 'Hi there'
-    const opt = await cli(io, 'optimize', '-', '--channel', 'email', '--json')
+    const opt = await cli(io, 'outbound', '-', '--channel', 'email', '--json')
     expect(opt.code).toBe(0)
     expect(opt.json).toMatchObject({ ok: true, file: '-', result: { ok: true, message: 'better: Hi there' } })
     io.stdinIsTTY = true

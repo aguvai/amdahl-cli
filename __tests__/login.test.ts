@@ -155,7 +155,7 @@ describe('the loopback answer', () => {
     expect(r.code).toBe(0)
     expect(r.stdout.split('\n').filter((line) => line.length > 80)).toEqual([])
     expect(r.stdout).toBe(
-      'Signed in as dev@example.com to Acme (acme). Profile: acme.\nNext: run `npx -y amdahl optimize` and paste an email,\nor `npx -y amdahl` to add Amdahl to Claude Code, Cursor or Codex.\n'
+      'Signed in as dev@example.com to Acme (acme). Profile: acme.\nNext: run `npx -y amdahl outbound` and paste an email,\nor `npx -y amdahl` to add Amdahl to Claude Code, Cursor or Codex.\n'
     )
     const json = await cli(io, 'login', '--json')
     expect(JSON.parse(json.stdout)).toMatchObject({ ok: true, profile: 'acme' })

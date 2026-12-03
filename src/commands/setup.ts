@@ -11,7 +11,7 @@
 // "This terminal" signs in through the browser, asks for a message to be
 // pasted and shows Amdahl's version of it. When every tool it finds already
 // points at Amdahl, it says so and asks nothing; someone already signed in
-// here also gets the commands to try next (optimize, search, connect, open).
+// here also gets the commands to try next (outbound, search, connect, open).
 //
 // An agent, or any run without a terminal, gets the tools set up with no
 // question and no sign-in. When Claude Code or Cursor says it runs the
@@ -91,7 +91,7 @@ export function toolScreen(name: string, already: boolean): string[] {
 /** What to try next in this terminal, for someone already signed in here: two lines that fit 80 columns. */
 export function whatNextLines(): string[] {
   return [
-    `Try it here: ${amdahlCommand('optimize')} or ${amdahlCommand('search "your question"')}`,
+    `Try it here: ${amdahlCommand('outbound')} or ${amdahlCommand('search "your question"')}`,
     `Add data: ${amdahlCommand('connect')}, see it all: ${amdahlCommand('open')}`,
   ]
 }
@@ -103,7 +103,7 @@ export function whatNextLines(): string[] {
 export function allSetLines(names: string[], signedIn = false): string[] {
   const [only] = names
   if (only === undefined) return []
-  const tryHere = signedIn ? whatNextLines() : [`Want to try it here instead? Run: ${amdahlCommand('optimize')}`]
+  const tryHere = signedIn ? whatNextLines() : [`Want to try it here instead? Run: ${amdahlCommand('outbound')}`]
   if (names.length === 1) {
     const done: Record<string, [string, string]> = {
       'Claude Code': ["If you've already run /mcp, you're done.", 'If not: quit and reopen Claude Code, type /mcp, pick amdahl, sign in.'],

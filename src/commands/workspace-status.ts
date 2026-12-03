@@ -14,14 +14,14 @@ import { consoleUrlFor } from '../oauth'
 import { readableDay, record } from '../text'
 import { connectLine, connectionUrl, connectionsUrl } from './connections'
 
-/** What to do about each optimize blocker. */
+/** What to do about each blocker on writing messages (the server's `optimize` block). */
 const BLOCKER_FIX: Record<string, (status: CliSetupStatus) => string> = {
-  // Optimize needs messages:execute (the server's setup.status gates on it).
-  missing_scope: () => missingScopeMessage('optimize', ['messages:execute']),
-  role_too_low: () => 'Your role cannot optimize. Ask a workspace admin to raise it.',
+  // Writing a message needs messages:execute (the server's setup.status gates on it).
+  missing_scope: () => missingScopeMessage('write messages', ['messages:execute']),
+  role_too_low: () => 'Your role cannot write messages. Ask a workspace admin to raise it.',
   quota_exhausted: (status) => {
     const resets = readableDay(status.optimize.quota?.resets_at)
-    return `The monthly optimize quota is used up.${resets ? ` It resets on ${resets}.` : ''}`
+    return `The monthly Outbound quota is used up.${resets ? ` It resets on ${resets}.` : ''}`
   },
 }
 
@@ -64,7 +64,7 @@ function describe(status: CliSetupStatus, consoleUrl: string): string {
     `You:        ${status.caller.email ?? status.caller.user_id} (${status.caller.role ?? 'unknown role'}, ${status.caller.auth_method})`,
   ]
   const opt = status.optimize
-  lines.push(`Optimize:   ${opt.allowed ? 'ready' : `blocked (${opt.blocker})`}`)
+  lines.push(`Outbound:   ${opt.allowed ? 'ready' : `blocked (${opt.blocker})`}`)
   if (opt.quota) {
     lines.push(`Quota:      ${opt.quota.used} of ${opt.quota.limit} used, resets ${readableDay(opt.quota.resets_at) || opt.quota.resets_at}`)
   }

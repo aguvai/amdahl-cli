@@ -22,7 +22,7 @@ async function signedIn(): Promise<FakeIo> {
   return io
 }
 
-const bodies = () => server!.log.filter((l) => l.path === '/api/platform/v1/messages/optimize_prompt' && l.method === 'POST').map((l) => JSON.parse(l.body))
+const bodies = () => server!.log.filter((l) => l.path === '/api/platform/v1/messages/outbound_prompt' && l.method === 'POST').map((l) => JSON.parse(l.body))
 const write = (io: FakeIo, name: string, text: string) => {
   const path = join(io.cwd, name)
   writeFileSync(path, text)

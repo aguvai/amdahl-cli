@@ -2,7 +2,7 @@
   "name": "@amdahl/cli",
   "version": "0.6.0",
   "type": "module",
-  "description": "The amdahl command line: sign in, check setup, optimize messages, manage API keys, connect MCP clients.",
+  "description": "The amdahl command line: sign in, check setup, write messages, manage API keys, connect MCP clients.",
   "license": "Apache-2.0",
   "author": "Amdahl <hello@amdahl.ai>",
   "homepage": "https://docs.amdahl.ai/cli",

@@ -156,7 +156,7 @@ export async function browserSignIn(ctx: Ctx): Promise<SignedIn> {
     }
     ctx.config.default_profile = name
     ctx.saveConfig()
-    // The rest of this run (the setup's try-out, `optimize`) uses the new sign-in.
+    // The rest of this run (the setup's try-out, `outbound`) uses the new sign-in.
     ctx.profileName = name
     ctx.profile = ctx.config.profiles[name] ?? null
     return { profile: name, me, workspace: ws }
@@ -174,7 +174,7 @@ export function signedInLine(ctx: Ctx, { profile, me, workspace }: SignedIn): st
 /** What `amdahl login` suggests next: try Amdahl on a pasted message, or set up an AI tool. */
 export function loginNextLine(): string {
   // Two lines, so it fits 80 columns.
-  return `Next: run \`${amdahlCommand('optimize')}\` and paste an email,\nor \`${amdahlCommand()}\` to add Amdahl to Claude Code, Cursor or Codex.`
+  return `Next: run \`${amdahlCommand('outbound')}\` and paste an email,\nor \`${amdahlCommand()}\` to add Amdahl to Claude Code, Cursor or Codex.`
 }
 
 /** `amdahl login`. */

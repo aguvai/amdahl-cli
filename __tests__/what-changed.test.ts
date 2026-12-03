@@ -1,5 +1,5 @@
 // "What Amdahl changed" (0.5.4): the server's reason for each sentence it cut,
-// added or reworded, on optimize, run, optimize --list and prompt. All through
+// added or reworded, on outbound, run, outbound --list and prompt. All through
 // the real entry point, against the strict mock server. A server that sends no
 // `changes` leaves every output as it was.
 
@@ -56,10 +56,10 @@ const RESULT = {
   omitted: [{ what: 'a proof point', why: 'The context held one.' }],
 }
 
-describe('optimize shows what Amdahl changed', () => {
+describe('outbound shows what Amdahl changed', () => {
   it('prints the block after the message on stderr, drops the rewrite line it repeats, and keeps the removed-claims line', async () => {
     const io = await withKey({ optimizeResult: { ...RESULT, ...WHAT_CHANGED } })
-    const r = await cli(io, 'optimize', write(io, 'draft.txt', 'Hi Dana.'))
+    const r = await cli(io, 'outbound', write(io, 'draft.txt', 'Hi Dana.'))
     expect(r.code).toBe(0)
     expect(r.stdout).toBe('Hi Dana, Helix cut tickets by 70%.\n')
     expect(r.stderr.split('\n').slice(0, BLOCK.length + 3)).toEqual([
@@ -75,7 +75,7 @@ describe('optimize shows what Amdahl changed', () => {
 
   it('with no changes from the server, prints exactly what it printed before', async () => {
     const io = await withKey({ optimizeResult: { ...RESULT, omitted: [] } })
-    const r = await cli(io, 'optimize', write(io, 'draft.txt', 'Hi Dana.'))
+    const r = await cli(io, 'outbound', write(io, 'draft.txt', 'Hi Dana.'))
     expect(r.stderr.split('\n').slice(0, 3)).toEqual([
       'Checked every claim against your calls.',
       "Removed 2 claims your calls don't back.",
@@ -87,7 +87,7 @@ describe('optimize shows what Amdahl changed', () => {
   it('prints no block for an empty changes list or an unchanged draft', async () => {
     for (const extra of [{ changes: [] }, { ...WHAT_CHANGED, unchanged: true }]) {
       const io = await withKey({ optimizeResult: { ...RESULT, ...extra } })
-      const r = await cli(io, 'optimize', write(io, 'draft.txt', 'Hi Dana.'))
+      const r = await cli(io, 'outbound', write(io, 'draft.txt', 'Hi Dana.'))
       expect(r.stderr).not.toContain('What Amdahl changed')
     }
   })
@@ -100,7 +100,7 @@ describe('optimize shows what Amdahl changed', () => {
       { before: null, after: 'Worth 15 minutes on Tuesday?', why },
     ]
     const io = await withKey({ optimizeResult: { ...RESULT, changes } })
-    const r = await cli(io, 'optimize', write(io, 'draft.txt', 'Hi Dana.'))
+    const r = await cli(io, 'outbound', write(io, 'draft.txt', 'Hi Dana.'))
     expect(r.stderr.split('\n').slice(0, 6)).toEqual([
       'What Amdahl changed:',
       '  - "We are the leading platform."',
@@ -113,7 +113,7 @@ describe('optimize shows what Amdahl changed', () => {
 
   it('--json passes changes and added_claims through as the server sent them', async () => {
     const io = await withKey({ whatChanged: true })
-    const r = await cli(io, 'optimize', write(io, 'draft.txt', 'Hi Dana.'), '--json')
+    const r = await cli(io, 'outbound', write(io, 'draft.txt', 'Hi Dana.'), '--json')
     expect(JSON.parse(r.stdout).result).toMatchObject({ changes: WHAT_CHANGED.changes, added_claims: WHAT_CHANGED.added_claims })
   })
 })
@@ -128,11 +128,11 @@ describe('run reads a stored run', () => {
   })
 })
 
-describe('optimize --list adds an amdahl_changes column', () => {
+describe('outbound --list adds an amdahl_changes column', () => {
   it('has one line per change in the results CSV, and no column when no result has changes', async () => {
     const io = await withKey({ whatChanged: true })
     const list = write(io, 'd.csv', 'message\nHi A\nHi B\n')
-    expect((await cli(io, 'optimize', '--list', list)).code).toBe(0)
+    expect((await cli(io, 'outbound', '--list', list)).code).toBe(0)
     const { rows } = parseCsv(readFileSync(join(io.cwd, 'd.optimized.csv'), 'utf8'))
     expect(rows[0]).toEqual(['message', 'optimized_message', 'status', 'summary', 'run_id', 'error', 'amdahl_changes'])
     expect(rows[1]?.[6]).toBe(
@@ -146,7 +146,7 @@ describe('optimize --list adds an amdahl_changes column', () => {
 
     const old = await withKey()
     const list2 = write(old, 'd.csv', 'message\nHi A\n')
-    await cli(old, 'optimize', '--list', list2)
+    await cli(old, 'outbound', '--list', list2)
     expect(parseCsv(readFileSync(join(old.cwd, 'd.optimized.csv'), 'utf8')).rows[0]).toEqual(['message', 'optimized_message', 'status', 'summary', 'run_id', 'error'])
   })
 })

@@ -142,7 +142,7 @@ function importFile(listPath: string, table: PeopleList['table'], plan: SendToPl
   })
 }
 
-/** The human lines after the import file is written, as `optimize --list --for` prints them, for a sequence. */
+/** The human lines after the import file is written, as `outbound --list --for` prints them, for a sequence. */
 function printImport(ctx: Ctx, plan: SendToPlan, built: SendToFile, path: string | null): void {
   const { out } = ctx
   const { preset } = plan

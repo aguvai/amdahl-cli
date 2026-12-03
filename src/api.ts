@@ -9,16 +9,16 @@
 //   POST /api/platform/v1/cli/key-requests               createKeyRequest
 //   GET  /api/platform/v1/cli/key-requests/:requestId    getKeyRequestStatus
 //   GET  /api/team/:businessId/mcp-keys                  mcpKeys.list
-//   POST /api/platform/v1/messages/optimize              via request()
-//   POST /api/platform/v1/messages/optimize/batch        via request() (optimize --list)
-//   GET  /api/platform/v1/messages/optimize/batches/:id  via request()
-//   POST /api/platform/v1/messages/optimize/runs/:id/feedback  via request() (feedback)
-//   GET  /api/platform/v1/messages/optimize/runs/:id     via request() (run)
-//   POST /api/platform/v1/messages/optimize_prompt       via request() (prompt)
-//   GET  /api/platform/v1/messages/optimize_prompt/:id   via request() (prompt, with wait_ms)
+//   POST /api/platform/v1/messages/outbound              via request()
+//   POST /api/platform/v1/messages/outbound/batch        via request() (outbound --list)
+//   GET  /api/platform/v1/messages/outbound/batches/:id  via request()
+//   POST /api/platform/v1/messages/outbound/runs/:id/feedback  via request() (feedback)
+//   GET  /api/platform/v1/messages/outbound/runs/:id     via request() (run)
+//   POST /api/platform/v1/messages/outbound_prompt       via request() (prompt)
+//   GET  /api/platform/v1/messages/outbound_prompt/:id   via request() (prompt, with wait_ms)
 //   GET  /api/platform/v1/search/overview                via request() (data)
 //   GET  /api/platform/v1/search/fields                  via request() (data)
-//   (grade is POST /messages/optimize with mode "grade")
+//   (grade is POST /messages/outbound with mode "grade")
 //   POST /api/platform/v1/messages/report_send           via request() (sent)
 //   POST /api/platform/v1/search/query                   via request() (search)
 //   GET  /api/platform/v1/research/:id                   via request() (search, a research handoff)
@@ -128,7 +128,7 @@ export type CreateCliKeyRequestInput =
   | {
       action: 'create'
       name: string
-      /** Omitted when no `--preset` was given: the server picks the default (Search and optimize). */
+      /** Omitted when no `--preset` was given: the server picks the default (Search and Outbound, `mcp_optimize`). */
       bundle_name?: McpKeyBundleName
       expires_in_days: CliKeyExpiresInDays
       /** sha256 hex of the full key. The key itself never leaves the device. */

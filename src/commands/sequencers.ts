@@ -13,7 +13,7 @@
 // and with no terminal and no `--yes` it sends nothing (exit 2).
 //
 // The leads come from a CSV or JSONL file with an `amdahl_message` column (the
-// file `amdahl optimize --list <list> --for other` writes), or from a finished
+// file `amdahl outbound --list <list> --for other` writes), or from a finished
 // batch and the list it was written from (`<batch-id> --list <list>`), read the
 // way `--for` reads it: only messages Amdahl wrote, with a contact for the
 // channel. More than 100 leads go in calls of 100. Each call's idempotency key
@@ -195,7 +195,7 @@ function leadsFromFile(path: string): Lead[] {
   if (col.amdahl_message < 0) {
     throw usageError(
       `${path} has no amdahl_message column.`,
-      `Push a file that holds the messages Amdahl wrote: ${amdahlCommand('optimize --list <list.csv> --for other')} writes one, or push a finished batch with ${amdahlCommand('sequencers push <batch-id> --list <list.csv> --campaign <id>')}.`
+      `Push a file that holds the messages Amdahl wrote: ${amdahlCommand('outbound --list <list.csv> --for other')} writes one, or push a finished batch with ${amdahlCommand('sequencers push <batch-id> --list <list.csv> --campaign <id>')}.`
     )
   }
   return body.map((cells) => leadOf((f) => (col[f] >= 0 ? (cells[col[f]] ?? '') : '')))
@@ -209,7 +209,7 @@ async function leadsFromBatch(ctx: Ctx, credential: Credential, id: string, list
   const plan = planSendTo(preset, list, flagChannel)
   const { batch, items } = await allItems(ctx, credential, id)
   if (batch.status !== 'completed') {
-    throw new CliError('batch_not_done', `Batch ${id} is not finished yet.`, EXIT.general, `Wait for it: ${amdahlCommand(`optimize --batch ${id} --list ${listPath}`)}`)
+    throw new CliError('batch_not_done', `Batch ${id} is not finished yet.`, EXIT.general, `Wait for it: ${amdahlCommand(`outbound --batch ${id} --list ${listPath}`)}`)
   }
   if (items.length !== (list.rows ?? []).length) {
     throw usageError(`Batch ${id} has ${count(items.length, 'message')} and ${listPath} has ${count((list.rows ?? []).length, 'row')}.`, 'Use the list the batch was written from.')

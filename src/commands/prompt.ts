@@ -2,9 +2,9 @@
 //
 // `amdahl prompt <file|->`: grade or improve a reusable prompt (the
 // instructions a writer follows to write an outbound email to any recipient)
-// by the emails it writes. POST /api/platform/v1/messages/optimize_prompt
+// by the emails it writes. POST /api/platform/v1/messages/outbound_prompt
 // starts a run and answers at once with its id; GET
-// /messages/optimize_prompt/:id?wait_ms= holds the read until the run settles.
+// /messages/outbound_prompt/:id?wait_ms= holds the read until the run settles.
 // A run takes minutes, so the wait is one long read after another, and the
 // run's id is always printed: `amdahl prompt --run <id>` reads it later, and
 // `--no-wait` starts it and stops.
@@ -253,7 +253,7 @@ function readRecipients(ctx: Ctx, path: string, mode: string): unknown[] {
 /** One read of a run, holding up to {@link PROMPT_WAIT_MS}. */
 async function readRun(ctx: Ctx, credential: Credential, id: string, wait = true): Promise<Record<string, unknown>> {
   const query = wait ? `?wait_ms=${PROMPT_WAIT_MS}` : ''
-  return call(() => apiClient(ctx, credential).request<Record<string, unknown>>(`${PLATFORM}/messages/optimize_prompt/${encodeURIComponent(id)}${query}`))
+  return call(() => apiClient(ctx, credential).request<Record<string, unknown>>(`${PLATFORM}/messages/outbound_prompt/${encodeURIComponent(id)}${query}`))
 }
 
 /** The states a run does not leave. */
@@ -369,7 +369,7 @@ export async function prompt(ctx: Ctx, args: string[]): Promise<number> {
   body.prompt = text
 
   credential ??= await resolveCredential(ctx)
-  const started = await call(() => apiClient(ctx, credential).request<Record<string, unknown>>(`${PLATFORM}/messages/optimize_prompt`, { method: 'POST', body })).catch((err: unknown) => {
+  const started = await call(() => apiClient(ctx, credential).request<Record<string, unknown>>(`${PLATFORM}/messages/outbound_prompt`, { method: 'POST', body })).catch((err: unknown) => {
     throw recipientsNeeded(err, !!recipientsPath)
   })
   const id = field(started.run_id)

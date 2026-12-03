@@ -1,6 +1,7 @@
 // src/commands/optimize.ts
 //
-// `amdahl optimize`: rewrite messages through POST /api/platform/v1/messages/optimize.
+// `amdahl outbound` (old name: `amdahl optimize`): rewrite messages through
+// POST /api/platform/v1/messages/outbound.
 // Each file (or `-` for stdin) runs on its own, one after another, with no
 // retry and a 180 s timeout. A result of `ok: false` (the optimizer was
 // unreachable or unconfigured) is not a rewrite: it prints the reason and the
@@ -90,7 +91,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number, file: string, controlle
   let timer: NodeJS.Timeout | undefined
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
-      reject(new CliError('timeout', `Optimizing ${file} timed out after ${ms / 1000} s.`, EXIT.network))
+      reject(new CliError('timeout', `The Outbound run for ${file} timed out after ${ms / 1000} s.`, EXIT.network))
       controller.abort()
     }, ms)
   })
@@ -270,12 +271,12 @@ export const PASTE_PROMPT = 'Paste an email or LinkedIn message, then press Ente
 /** The rule above Amdahl's version of a pasted message. */
 export const VERSION_RULE = "── Amdahl's version ──────────────"
 
-/** The line a pasted run ends with: how to optimize a draft without the paste. */
+/** The line a pasted run ends with: how to run a draft without the paste. */
 export function nextTimeLine(ctx: Ctx): string {
-  const file = amdahlCommand('optimize draft.txt')
+  const file = amdahlCommand('outbound draft.txt')
   // pbpaste is macOS's; elsewhere the file is the one way that works everywhere.
   // Two lines, so it fits 80 columns.
-  return ctx.io.platform === 'darwin' ? `Next time: ${file},\nor pbpaste | ${amdahlCommand('optimize -')}` : `Next time: ${file}`
+  return ctx.io.platform === 'darwin' ? `Next time: ${file},\nor pbpaste | ${amdahlCommand('outbound -')}` : `Next time: ${file}`
 }
 
 /** The line after a run on a workspace with no data connected: what connecting adds, and the command. */
@@ -346,7 +347,7 @@ export async function optimizeOne(ctx: Ctx, credential: Credential, message: str
   const controller = new AbortController()
   try {
     return await withTimeout(
-      apiClient(ctx, credential).request<Record<string, unknown>>('/api/platform/v1/messages/optimize', {
+      apiClient(ctx, credential).request<Record<string, unknown>>('/api/platform/v1/messages/outbound', {
         method: 'POST',
         body: { message, ...base },
         signal: controller.signal,
@@ -398,7 +399,7 @@ export async function optimizePasted(ctx: Ctx): Promise<number> {
   if (result.ok !== false) rememberRun(ctx, { run_id: result.run_id, kind: 'optimize', channel: channelOf(base) }, credential)
   if (result.ok === false) {
     if (out.json) out.result({ ok: false, file: '-', result })
-    out.info(`Not optimized (${String(result.reason ?? 'unknown')}): ${String(result.detail ?? '')}`)
+    out.info(`Not written (${String(result.reason ?? 'unknown')}): ${String(result.detail ?? '')}`)
     return EXIT.general
   }
   if (out.json) {
@@ -421,7 +422,7 @@ export async function optimizePasted(ctx: Ctx): Promise<number> {
 /** What a rewrite at a terminal says before the minute it can take. */
 export const REWRITING_LINE = 'Amdahl is rewriting it. This can take a minute.'
 
-/** `amdahl optimize [<file>... | -]`. */
+/** `amdahl outbound [<file>... | -]`. */
 export async function optimize(ctx: Ctx, args: string[]): Promise<number> {
   const { io, out } = ctx
   // A flag given with an empty value is still the flag: it is refused in optimizeList, not ignored.
@@ -438,8 +439,8 @@ export async function optimize(ctx: Ctx, args: string[]): Promise<number> {
     if (atTerminal(ctx)) return optimizePasted(ctx)
     if (io.stdinIsTTY) {
       throw usageError(
-        'Give a file to optimize, or pipe the message on stdin.',
-        'Usage: amdahl optimize <file>... | - [--channel email|linkedin]'
+        'Give a message file, or pipe the message on stdin.',
+        'Usage: amdahl outbound <file>... | - [--channel email|linkedin]'
       )
     }
     files = ['-']
@@ -472,7 +473,7 @@ export async function optimize(ctx: Ctx, args: string[]): Promise<number> {
     if (ok) rememberRun(ctx, { run_id: result.run_id, kind: 'optimize', channel: channelOf(base) }, credential)
     if (!ok) {
       exit = EXIT.general
-      out.info(`${file}: not optimized (${String(result.reason ?? 'unknown')}): ${String(result.detail ?? '')}`)
+      out.info(`${file}: not written (${String(result.reason ?? 'unknown')}): ${String(result.detail ?? '')}`)
       continue
     }
     if (!out.json) {

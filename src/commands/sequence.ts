@@ -61,7 +61,7 @@ function foundLines(emails: SeqEmail[]): string {
 function checkEmails(emails: SeqEmail[], has: string, text = true): void {
   if (emails.length < 2) {
     const found = `Found ${emails.length} ${emails.length === 1 ? 'email' : 'emails'}.`
-    const hint = `For one email: ${amdahlCommand('optimize <file>')}`
+    const hint = `For one email: ${amdahlCommand('outbound <file>')}`
     throw usageError(text ? `${found} Put a line of --- between emails.` : `${found} A sequence needs 2 or more.`, hint)
   }
   if (emails.length > MAX_EMAILS) throw usageError(`Amdahl improves up to ${MAX_EMAILS} emails. ${has} ${emails.length}.`)

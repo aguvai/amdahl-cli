@@ -1,6 +1,6 @@
 // src/send-to.ts
 //
-// `amdahl optimize --list <file.csv> --for <tool>`: the messages Amdahl wrote,
+// `amdahl outbound --list <file.csv> --for <tool>`: the messages Amdahl wrote,
 // as one CSV a sequencer can import, and the three lines that say how to import
 // it. The console's "Send to" writes the same file for the same list, so the
 // presets, the header names, the variable syntax and the rules for which lead is

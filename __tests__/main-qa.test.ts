@@ -38,16 +38,17 @@ const write = (io: FakeIo, name: string, text: string) => {
   writeFileSync(path, text)
   return path
 }
-const promptBodies = () => server!.log.filter((l) => l.path === '/api/platform/v1/messages/optimize_prompt' && l.method === 'POST').map((l) => JSON.parse(l.body))
+const promptBodies = () => server!.log.filter((l) => l.path === '/api/platform/v1/messages/outbound_prompt' && l.method === 'POST').map((l) => JSON.parse(l.body))
 const flat = (text: string) => text.replace(/\s+/g, ' ')
 
-describe('S13: a timed-out optimize drops its request', () => {
+describe('S13: a timed-out Outbound run drops its request', () => {
   it('aborts the request when the timer fires, so the process can end', async () => {
     let closed = false
     const io = await withKey({ optimizeHang: { onClose: () => void (closed = true) } }, { AMDAHL_OPTIMIZE_TIMEOUT_MS: '150' })
-    const r = await cli(io, 'optimize', write(io, 'd.txt', 'Hi Dana'))
+    const file = write(io, 'd.txt', 'Hi Dana')
+    const r = await cli(io, 'outbound', file)
     expect(r.code).toBe(EXIT.network)
-    expect(r.stderr).toContain('timed out after')
+    expect(r.stderr).toContain(`Error: The Outbound run for ${file} timed out after 0.15 s.\n`)
     await vi.waitFor(() => expect(closed).toBe(true), { timeout: 2000 })
   })
 })
@@ -202,7 +203,7 @@ describe('sent and --for: N19, N20', () => {
     await server!.close()
     const list = await signedIn()
     const file = write(list, 'l.csv', 'email,message\na@b.com,Hi\n')
-    const bad = await cli(list, 'optimize', '--list', file, '--for', 'amplemarkt')
+    const bad = await cli(list, 'outbound', '--list', file, '--for', 'amplemarkt')
     expect(bad.code).toBe(2)
     expect(bad.stderr).toContain('Did you mean amplemarket?')
   })
@@ -213,7 +214,7 @@ describe('sent and --for: N19, N20', () => {
     expect((await cli(io, 'login', '--json')).code).toBe(0)
     io.stdoutIsTTY = false
     const file = write(io, 'l.csv', 'email,message\na@b.com,Hi\n')
-    const r = await cli(io, 'optimize', '--list', file, '--for', 'amplemarket')
+    const r = await cli(io, 'outbound', '--list', file, '--for', 'amplemarket')
     expect(r.stderr).toMatch(/Sent one\? amdahl sent \S+ --provider amplemarket --channel/)
     expect(r.stderr).not.toContain('<provider>')
   })
@@ -223,7 +224,7 @@ describe('N21: the changes block', () => {
   it('fits the terminal width', async () => {
     const io = await signedIn({ whatChanged: true })
     io.columns = () => 50
-    const r = await cli(io, 'optimize', write(io, 'd.txt', 'Hi Dana'))
+    const r = await cli(io, 'outbound', write(io, 'd.txt', 'Hi Dana'))
     const lines = r.stderr.split('\n')
     const block = lines.slice(lines.indexOf('What Amdahl changed:'), lines.findIndex((l) => l.startsWith('Run:')))
     expect(block.length).toBeGreaterThan(5)
@@ -240,8 +241,8 @@ describe('N21: the changes block', () => {
   it('--verbose lists the other sources of a new sentence', async () => {
     const io = await signedIn({ whatChanged: true })
     const file = write(io, 'd.txt', 'Hi Dana')
-    expect((await cli(io, 'optimize', file)).stderr).not.toContain('Second source.')
-    const r = await cli(io, 'optimize', file, '--verbose')
+    expect((await cli(io, 'outbound', file)).stderr).not.toContain('Second source.')
+    const r = await cli(io, 'outbound', file, '--verbose')
     expect(r.stderr).toContain('Source: "Second source."')
     expect(WHAT_CHANGED.added_claims[0]!.sources).toHaveLength(2)
   })

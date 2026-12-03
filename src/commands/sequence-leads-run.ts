@@ -1,7 +1,7 @@
 // src/commands/sequence-leads-run.ts
 //
 // The run of `amdahl sequence --leads`: email k goes to Amdahl as batches
-// (POST /api/platform/v1/messages/optimize/batch) for every person whose
+// (POST /api/platform/v1/messages/outbound/batch) for every person whose
 // emails 1 to k-1 came back, each item carrying THAT person's own earlier
 // emails as `prior_touches`. A step is split into several batches when one
 // request would pass the server's 1 MB body limit (see splitItems). Every
@@ -59,7 +59,7 @@ export interface Halt {
 
 const FAILURES: Record<string, string> = {
   optimizer_timeout: 'took too long',
-  optimizer_error: 'the optimizer hit an error',
+  optimizer_error: 'Outbound hit an error',
   optimizer_unconfigured: 'not set up for this workspace',
   no_message: 'every version failed a check',
   quota_exceeded: 'monthly limit reached',
@@ -117,7 +117,7 @@ async function submitBatch(ctx: Ctx, client: ReturnType<typeof apiClient>, items
   let resent = false
   for (;;) {
     try {
-      const sent = await client.request<Record<string, unknown>>(`${PLATFORM}/messages/optimize/batch`, { method: 'POST', body: { items, idempotency_key: key } })
+      const sent = await client.request<Record<string, unknown>>(`${PLATFORM}/messages/outbound/batch`, { method: 'POST', body: { items, idempotency_key: key } })
       const id = field(sent.batch_id)
       if (!id) throw new CliError('no_batch_id', 'Amdahl accepted the emails but sent no batch id.', 1)
       return id
@@ -220,7 +220,7 @@ async function readBatch(ctx: Ctx, credential: Credential, client: ReturnType<ty
     let page: Record<string, unknown>
     try {
       const query = `only_finished=true&limit=${PAGE}&wait_ms=${BATCH_WAIT_MS}${since ? `&finished_since=${encodeURIComponent(since)}` : ''}`
-      page = await call(() => client.request<Record<string, unknown>>(`${PLATFORM}/messages/optimize/batches/${encodeURIComponent(id)}?${query}`))
+      page = await call(() => client.request<Record<string, unknown>>(`${PLATFORM}/messages/outbound/batches/${encodeURIComponent(id)}?${query}`))
     } catch (err) {
       misses += 1
       if (misses >= 3) {

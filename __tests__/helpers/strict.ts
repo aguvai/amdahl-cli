@@ -318,7 +318,7 @@ const PROMPT_KEYS = ['prompt', 'mode', 'recipients', 'channel', 'context', 'idem
 const RECIPIENT_ITEM_KEYS = ['recipient', 'recipient_notes', 'label']
 export const MAX_PROMPT_CHARS = 20_000
 
-/** The refusals of an optimize_prompt body (a 400 `invalid_input`), as paths. */
+/** The refusals of an outbound_prompt body (a 400 `invalid_input`), as paths. */
 export function promptProblems(input: unknown): string[] {
   if (!isObject(input)) return ['$: Expected object']
   const errors = unknownKeys('$', input, PROMPT_KEYS)

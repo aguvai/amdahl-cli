@@ -20,7 +20,7 @@ import {
   type Ctx,
 } from '../context'
 import { CliError, EXIT, usageError } from '../errors'
-import { EXPIRES_DAYS, PRESET_BUNDLES, generateKey } from '../keygen'
+import { EXPIRES_DAYS, PRESET_BUNDLES, RENAMED_PRESETS, generateKey } from '../keygen'
 import type { AmdahlClient } from '../api'
 import { canOpenBrowser } from '../terminal'
 import { inMinutes, readableDay } from '../text'
@@ -89,9 +89,9 @@ export async function keysCreate(ctx: Ctx): Promise<number> {
   if (!name) throw usageError('--name is required.', `Example: ${amdahlCommand('keys create --name "CI pipeline"')}`)
   if (name.length > 80) throw usageError('--name must be at most 80 characters.')
   // No --preset: the request names no bundle, and the server picks its default
-  // (Search and optimize), so every CLI version gets the same default.
+  // (Search and Outbound), so every CLI version gets the same default.
   const preset = str(ctx.flags.preset)
-  const bundle = preset === undefined ? undefined : PRESET_BUNDLES[preset as keyof typeof PRESET_BUNDLES]
+  const bundle = preset === undefined ? undefined : PRESET_BUNDLES[(RENAMED_PRESETS[preset] ?? preset) as keyof typeof PRESET_BUNDLES]
   if (preset !== undefined && !bundle) throw usageError(`--preset must be one of: ${Object.keys(PRESET_BUNDLES).join(', ')}.`)
   const expires = str(ctx.flags.expires) ?? '90d'
   const days = EXPIRES_DAYS[expires as keyof typeof EXPIRES_DAYS]

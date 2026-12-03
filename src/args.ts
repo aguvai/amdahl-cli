@@ -41,7 +41,7 @@ export const COMMAND_OPTIONS: Record<string, OptionSpec> = {
   whoami: { 'show-token': { type: 'boolean' } },
   'auth token': {},
   status: {},
-  optimize: {
+  outbound: {
     channel: { type: 'string' },
     evidence: { type: 'string' },
     'on-unsupported': { type: 'string' },
@@ -161,6 +161,11 @@ const ALIASES: Record<string, string> = {
   'auth status': 'whoami',
 }
 
+/** Commands under an old name: it still runs the new command, and says the new name once on stderr. */
+export const RENAMED: Record<string, string> = {
+  optimize: 'outbound',
+}
+
 /** Every command that takes one or two words. */
 const TWO_WORD = new Set(['auth', 'keys', 'workspace', 'skills', 'sequencers'])
 
@@ -172,11 +177,13 @@ export interface ParsedArgs {
   args: string[]
   /** Every flag value, by long name. */
   flags: Record<string, string | boolean | undefined>
+  /** The old name the command was typed as (see {@link RENAMED}). */
+  oldName?: string
 }
 
 /**
  * The positional words of a command line, for help: lenient, so it never throws.
- * `amdahl keys --help` and `amdahl optimize draft.md --help` still name a command.
+ * `amdahl keys --help` and `amdahl outbound draft.md --help` still name a command.
  */
 export function helpWords(argv: string[]): string[] {
   try {
@@ -227,11 +234,13 @@ export function parseCommandLine(argv: string[]): ParsedArgs {
     words = 2
   }
   name = ALIASES[name] ?? name
+  const oldName = RENAMED[name] ? name : undefined
+  name = RENAMED[name] ?? name
   const spec = COMMAND_OPTIONS[name]
   if (!spec) throw unknownCommand(positionals.slice(0, words))
 
   const strict = strictParse(name === 'sequence' ? bareCsv(argv) : argv, { ...GLOBAL_OPTIONS, ...spec }, name === 'search' && argv.some((a) => a === '--recipe' || a.startsWith('--recipe=')))
-  return { command: name, args: strict.positionals.slice(words), flags: strict.values }
+  return { command: name, args: strict.positionals.slice(words), flags: strict.values, ...(oldName ? { oldName } : {}) }
 }
 
 /** The subcommands of a command group (`keys` → `keys create`, …), aliases included. */
@@ -258,7 +267,7 @@ const SYNONYMS: Record<string, string> = {
 }
 
 /**
- * "Unknown command `optimze`." with the nearest command ("Did you mean `amdahl optimize`?"),
+ * "Unknown command `outbund`." with the nearest command ("Did you mean `amdahl outbound`?"),
  * or, with none near, the help and the update line: a command from newer docs may not be in
  * this version.
  */
@@ -271,7 +280,11 @@ function unknownCommand(words: string[]): CliError {
     const sub = nearest(second, groupCommands(first).map((n) => n.slice(first.length + 1)))
     near = sub ? `${first} ${sub}` : null
   }
-  if (!near && second === undefined) near = nearest(first, [...new Set(Object.keys(COMMAND_OPTIONS).map((n) => n.split(' ')[0] ?? n))])
+  if (!near && second === undefined) {
+    // A typo of an old name (`optimze`) is a typo of the command it names now.
+    const known = nearest(first, [...new Set([...Object.keys(COMMAND_OPTIONS).map((n) => n.split(' ')[0] ?? n), ...Object.keys(RENAMED)])])
+    near = known ? (RENAMED[known] ?? known) : null
+  }
   if (near && TWO_WORD.has(near) && second === undefined) return usageError(message, `Did you mean \`${amdahlCommand(near)}\`? ${groupHint(near)}`)
   if (near) return usageError(message, `Did you mean \`${amdahlCommand(near)}\`?`)
   return usageError(
@@ -335,13 +348,13 @@ What you can do:
                                  terminal, it sets up that agent, or every
                                  client it finds, and asks nothing (also:
                                  amdahl setup)
-  amdahl optimize draft.md       Rewrite an outbound email or LinkedIn message
+  amdahl outbound draft.md       Rewrite an outbound email or LinkedIn message
                                  and say what changed and why (with no file,
                                  at a terminal, paste it)
-  amdahl optimize --list drafts.csv
+  amdahl outbound --list drafts.csv
                                  Rewrite a whole list in one batch; results go
                                  to drafts.optimized.csv
-  amdahl optimize --list drafts.csv --for lemlist
+  amdahl outbound --list drafts.csv --for lemlist
                                  Also write drafts-lemlist.csv, a file your
                                  sequencer imports, and say how (Instantly,
                                  Smartlead, lemlist, HeyReach, Apollo and more)
@@ -366,7 +379,7 @@ What you can do:
                                  paused or draft campaign in your connected
                                  sequencer (amdahl sequencers campaigns lists
                                  them); it asks first
-  amdahl status                  Check that this workspace can optimize
+  amdahl status                  Check that this workspace can write messages
   amdahl open                    Open this workspace in the console
   amdahl keys create --name ci   Make an API key for a server or CI
   amdahl install claude-code     Connect one AI client (also codex, cursor)
@@ -382,14 +395,14 @@ Commands:
   logout  [--all]                            Sign out (alias: auth logout)
   whoami  [--show-token]                     Who you are (alias: auth status)
   auth token                                 Print a fresh access token
-  status                                     Can this workspace optimize?
-  optimize [<file>... | -] [--channel email|linkedin]
+  status                                     Can this workspace write messages?
+  outbound [<file>... | -] [--channel email|linkedin]
            [--evidence off|workspace] [--on-unsupported flag|remove]
            [--tries] [--context <file.json>]
            --json prints {ok, file, result}: the message is .result.message
            and the run id is .result.run_id.
-  optimize --list <file.csv|file.jsonl> [--no-wait] [--batch <id>] [--force]
-           [--for <tool>] [the optimize flags above, for every message]
+  outbound --list <file.csv|file.jsonl> [--no-wait] [--batch <id>] [--force]
+           [--for <tool>] [the outbound flags above, for every message]
            A CSV needs a message column, and may have item_id, channel,
            evidence, on_unsupported, facts and rules. Any other column is
            copied to the results as it is. --batch <id> picks up a batch
@@ -458,7 +471,7 @@ Commands:
            Add leads, with the messages Amdahl wrote, to a paused or draft
            campaign. It shows the campaign and the lead count and asks first;
            --yes skips the question. A file needs an amdahl_message column
-           (optimize --list <list> --for other writes one); a batch id needs
+           (outbound --list <list> --for other writes one); a batch id needs
            --list, the list it was written from. Up to 100 leads a call.
   feedback <run-id> --evidence did_it_myself|reported_to_me|inferred
            [--outcome used|used_with_edits|not_used|unsure]
@@ -485,7 +498,7 @@ Commands:
                                              Report that a message went out
            At a terminal, what is left out is asked (at most three questions);
            with --json, in an agent or in CI, nothing is asked.
-  keys create --name <name> [--preset optimize|read-only|agent|internal|admin]
+  keys create --name <name> [--preset outbound|read-only|agent|internal|admin]
               [--expires 30d|90d|365d] [--no-browser]
   keys list
   keys revoke <id|prefix> [--yes] [--no-browser]

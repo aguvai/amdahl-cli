@@ -1,7 +1,7 @@
 // src/ci.ts
 //
 // Whether this runs in CI, for the commands that would otherwise ask a
-// question at a terminal (bare `amdahl`, `amdahl optimize` with no file).
+// question at a terminal (bare `amdahl`, `amdahl outbound` with no file).
 
 /** A variable that is set and not `false` or `0`. */
 const isSet = (value: string | undefined) => Boolean(value) && value !== 'false' && value !== '0'

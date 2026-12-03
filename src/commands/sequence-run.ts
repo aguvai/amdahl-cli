@@ -1,6 +1,6 @@
 // src/commands/sequence-run.ts
 //
-// The run of `amdahl sequence`: one POST /api/platform/v1/messages/optimize for
+// The run of `amdahl sequence`: one POST /api/platform/v1/messages/outbound for
 // each email, strictly in order, because each email is written as a follow-up
 // to the final emails before it. Email i sends `context.prior_touches`, one
 // entry for each earlier email, built from its FINAL text (the improved one,

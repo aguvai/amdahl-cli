@@ -57,7 +57,7 @@ const SCOPE_CHECK_MS = 4000
 
 /**
  * Whether this API key holds `conversations:write`, which starts research: a key made with
- * `--preset optimize`, or a read-only one, does not. Never rejects: a read that fails or
+ * `--preset outbound`, or a read-only one, does not. Never rejects: a read that fails or
  * runs past the cap says no, so the key line is shown and nothing is asked.
  */
 async function keyCanResearch(ctx: Ctx, credential: Credential): Promise<boolean> {

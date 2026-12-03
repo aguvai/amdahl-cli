@@ -6,6 +6,7 @@
 // matter. Every line fits an 80-column terminal. Each command's flags are
 // listed here, and a test checks that none is missing.
 
+import { RENAMED } from './args'
 import { amdahlCommand } from './command-name'
 import { SEND_PROVIDERS } from './commands/feedback'
 
@@ -57,25 +58,27 @@ in AMDAHL_KEY or --api-key wins over it, and then this exits 4.
 
   status: `Usage: amdahl status
 
-Can this workspace optimize, and what blocks it. It shows your role, the
-monthly optimize quota and any connection that needs attention. Each blocked
+Can this workspace write messages, and what blocks it. It shows your role, the
+monthly Outbound quota and any connection that needs attention. Each blocked
 item names its fix: the command, the console page, or who to ask.
 
 With --json it prints the server's setup status as one object.
 `,
 
-  optimize: `Usage: amdahl optimize [<file>... | -] [--channel email|linkedin]
+  outbound: `Usage: amdahl outbound [<file>... | -] [--channel email|linkedin]
                        [--evidence off|workspace] [--on-unsupported flag|remove]
                        [--tries] [--context <file.json>]
-       amdahl optimize --list <file.csv|file.jsonl> [--no-wait] [--force]
-       amdahl optimize --list <file.csv> --for <tool> [--channel email|linkedin]
-       amdahl optimize --batch <id> [--list <file>] [--force]
+       amdahl outbound --list <file.csv|file.jsonl> [--no-wait] [--force]
+       amdahl outbound --list <file.csv> --for <tool> [--channel email|linkedin]
+       amdahl outbound --batch <id> [--list <file>] [--force]
 
 Rewrite an outbound email or LinkedIn message. Each file is one message; "-"
 reads standard input. With no file, at a terminal, paste the message. It shows
 what Amdahl changed and why, sentence by sentence. The reasons are documented
 in the cookbook, https://github.com/amdahlco/amdahl-cookbook, in
-prompts/agent-platform/optimize-reasons.md.
+prompts/agent-platform/outbound-reasons.md.
+
+One message is one Outbound run, and a list is one Outbound batch.
 
   --channel email|linkedin     What the message is. Left out, it is inferred.
   --evidence off|workspace     "workspace" also evaluates each claim against
@@ -240,7 +243,7 @@ file.
   --drop <field>               Leave the field out. Repeat any of these four.
   --for <tool>                 Also write <list>-<tool>.csv, a file your
                                sequencer imports with a column for each email,
-                               and say how. The tools are the ones optimize
+                               and say how. The tools are the ones outbound
                                --list --for takes, for email.
   --force                      Replace the results file, and a --for file.
   --resume                     Pick up where a run stopped, also after Ctrl+C
@@ -345,7 +348,7 @@ ${GLOBAL}`,
 Grade or improve a reusable prompt (the instructions a writer follows to write
 an outbound email to any recipient) by the emails it writes. It starts a run
 that takes a few minutes, prints the run id and waits. One message, not a
-prompt, is for amdahl optimize.
+prompt, is for amdahl outbound.
 
 With no file, at a terminal, amdahl prompt walks through three steps: 1 your
 prompt (paste it, or start from an example), 2 who to test it on (up to 6
@@ -376,7 +379,7 @@ ${GLOBAL}`,
 
   runs: `Usage: amdahl runs [--limit <n>]
 
-List the latest runs made from this computer: the id, when, what kind (optimize,
+List the latest runs made from this computer: the id, when, what kind (outbound,
 grade or prompt) and the channel. Amdahl has no list of your runs on its side:
 this is a list the CLI keeps of the ids it started, never their text. A run made
 in the console or an AI client is not in it.
@@ -384,13 +387,13 @@ in the console or an AI client is not in it.
   --limit <n>   Show n runs (default 10).
 
 Open one by its id with amdahl run <run-id>. With --json it prints {"ok",
-"source", "note", "total", "runs"}.
+"source", "note", "total", "runs"}, and an Outbound run's kind is "optimize".
 ${GLOBAL}`,
 
   run: `Usage: amdahl run <run-id>
 
-Show one optimize run you made: your draft, then the message Amdahl returned,
-what it left out and what context you sent. The id is the one amdahl optimize
+Show one Outbound run you made: your draft, then the message Amdahl returned,
+what it left out and what context you sent. The id is the one amdahl outbound
 printed (amdahl runs lists the latest). Only you can open your own runs. A
 prompt run is read with amdahl prompt --run <id>.
 ${GLOBAL}`,
@@ -463,7 +466,7 @@ It shows the campaign's name and status and how many leads it adds, then asks.
 Amdahl adds the leads only: it never starts the campaign or sends an email.
 
   <file>            A CSV or JSONL file with an amdahl_message column, and an
-                    email or linkedin_url for each lead. amdahl optimize
+                    email or linkedin_url for each lead. amdahl outbound
                     --list <list> --for other writes one.
   <batch-id>        A finished batch. Name its list with --list.
   --campaign <id>   The campaign (amdahl sequencers campaigns lists them).
@@ -484,8 +487,8 @@ created in the console with Add leads to sequencer campaigns.
        amdahl feedback <id> --rating up|down [--surface <what>]
                        [--comment <text>] [--email-ok | --no-email-ok]
 
-Say what happened to the message an optimize run returned. The run id is the
-one \`amdahl optimize\` printed. Amdahl learns your preferences from an edit,
+Say what happened to the message an Outbound run returned. The run id is the
+one \`amdahl outbound\` printed. Amdahl learns your preferences from an edit,
 unless the evidence is "inferred". Each call stores one event.
 
   --evidence <how>   How you know. Required.
@@ -497,14 +500,14 @@ Give at least one of --outcome, --sent-text and --comment. At a terminal, what
 you leave out is asked (two questions at most). With --json, in an agent or in
 CI, nothing is asked: a missing flag is a usage error.
 
-Rate a result with --rating up|down: a thumbs up or down on an optimize run, or
+Rate a result with --rating up|down: a thumbs up or down on an Outbound run, or
 on a search or research answer (--surface search|research, with its query id or
 research id). It goes to the Amdahl team with your comment, and not the message
 or the question. --email-ok says they may email you about it (--no-email-ok
 says they may not). Until the server accepts a browser sign-in, a rating needs
-an API key. The surfaces are optimize, search, research, grade, lead_list and
+an API key. The surfaces are outbound, search, research, grade, lead_list and
 other. It does not mix with --evidence, --outcome or --sent-text: run the
-command once for each. To be asked "Was this useful?" after each optimize,
+command once for each. To be asked "Was this useful?" after each Outbound run,
 search or research result at a terminal, set feedbackPrompt to true in
 config.json, or AMDAHL_FEEDBACK_PROMPT=1.
 ${GLOBAL}`,
@@ -555,17 +558,17 @@ flag, --channel too, is a usage error.
 ${GLOBAL}`,
 
   'keys create': `Usage: amdahl keys create --name <name>
-                          [--preset optimize|read-only|agent|internal|admin]
+                          [--preset outbound|read-only|agent|internal|admin]
                           [--expires 30d|90d|365d] [--no-browser]
 
 Make an API key for a server or CI. You approve it in the console, then the key
 is printed once. It needs your own sign-in.
 
   --name <name>    What to call the key. Required.
-  --preset <kind>  optimize (default): search, reads, and writing and grading
+  --preset <kind>  outbound (default): search, reads, and writing and grading
                    messages. Changes no workspace settings or data.
                    read-only: search and reads, no changes.
-                   agent: optimize, plus research and paid web search, and it
+                   agent: outbound, plus research and paid web search, and it
                    can change and delete workspace settings, context, evals
                    and tracked accounts, and email workspace members.
                    internal or admin: workspace admins only.
@@ -638,13 +641,13 @@ const GROUPS: Record<string, string[]> = {
 }
 
 /** A command word by another name. */
-const ALIASES: Record<string, string> = { 'auth login': 'login', 'auth logout': 'logout', 'auth status': 'whoami' }
+const ALIASES: Record<string, string> = { 'auth login': 'login', 'auth logout': 'logout', 'auth status': 'whoami', ...RENAMED }
 
 /** Every command that has help, by its canonical name. */
 export const HELP_COMMANDS = Object.keys(HELP)
 
 /**
- * The help for the command named by `words` (`['optimize']`, `['keys', 'create']`), or the
+ * The help for the command named by `words` (`['outbound']`, `['keys', 'create']`), or the
  * list of a command group's subcommands (`['keys']`), or null when there is none.
  */
 export function commandHelp(words: string[]): string | null {

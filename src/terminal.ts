@@ -3,7 +3,7 @@
 // Whether a person is at a terminal, for what only a person should get: a
 // browser opened for them, or a next step asked of the server for them. An
 // agent, a pipe, CI and AMDAHL_NO_PROMPT=1 are not a person, and `--json` is
-// a script reading data. {@link atTerminal} is the test `amdahl optimize`
+// a script reading data. {@link atTerminal} is the test `amdahl outbound`
 // applies before it asks for a paste; {@link canOpenBrowser} adds stdout.
 
 import { ciVariable } from './ci'

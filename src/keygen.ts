@@ -32,11 +32,14 @@ export function generateKey(): GeneratedKey {
  */
 export const PRESET_BUNDLES = {
   'read-only': 'mcp_read_only',
-  optimize: 'mcp_optimize',
+  outbound: 'mcp_optimize',
   agent: 'mcp_customer_agent',
   internal: 'mcp_internal_agent',
   admin: 'mcp_full_admin',
 } as const
+
+/** Presets under an old name, which still works. */
+export const RENAMED_PRESETS: Record<string, keyof typeof PRESET_BUNDLES> = { optimize: 'outbound' }
 
 /** The `--expires` values and their day counts. There is no "never". */
 export const EXPIRES_DAYS = { '30d': 30, '90d': 90, '365d': 365 } as const

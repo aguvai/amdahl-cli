@@ -75,7 +75,7 @@ const HINT = "Browser didn't open? Press Enter for the link.\n"
 // A finished sign-in erases the one-line hint: up one line, clear to the end of the screen.
 const ERASE = '\r\u001b[1A\u001b[0J'
 const REWRITING = 'Amdahl is rewriting it. This can take a minute.\n'
-const NEXT_TIME = 'Next time: amdahl optimize draft.txt\n'
+const NEXT_TIME = 'Next time: amdahl outbound draft.txt\n'
 /** The menu as the fake records it: the three tools, then "This terminal". */
 const menu = (rows: string) => `${QUESTION} [${rows} |   ${TERMINAL}]`
 /** The menu with no tool found: "This terminal" starts ticked. */
@@ -486,7 +486,7 @@ describe('bare amdahl: already set up', () => {
     expect(io.prompts).toEqual([])
     expect(io.opened).toEqual([])
     expect(r.stdout).toBe(
-      `${TITLE}Amdahl is in Cursor. You're all set.\nPaste an email there and say: ${ASK}\nIf you've already signed in under Customize > MCPs, you're done.\nIf not: quit and reopen Cursor, then sign in to amdahl there.\nWant to try it here instead? Run: amdahl optimize\n`
+      `${TITLE}Amdahl is in Cursor. You're all set.\nPaste an email there and say: ${ASK}\nIf you've already signed in under Customize > MCPs, you're done.\nIf not: quit and reopen Cursor, then sign in to amdahl there.\nWant to try it here instead? Run: amdahl outbound\n`
     )
   })
 
@@ -497,7 +497,7 @@ describe('bare amdahl: already set up', () => {
     expect(r.code).toBe(0)
     expect(io.prompts).toEqual([])
     expect(r.stdout).toBe(
-      `${TITLE}Amdahl is in Cursor. You're all set.\nPaste an email there and say: ${ASK}\nIf you've already signed in under Customize > MCPs, you're done.\nIf not: quit and reopen Cursor, then sign in to amdahl there.\nTry it here: amdahl optimize or amdahl search "your question"\nAdd data: amdahl connect, see it all: amdahl open\n`
+      `${TITLE}Amdahl is in Cursor. You're all set.\nPaste an email there and say: ${ASK}\nIf you've already signed in under Customize > MCPs, you're done.\nIf not: quit and reopen Cursor, then sign in to amdahl there.\nTry it here: amdahl outbound or amdahl search "your question"\nAdd data: amdahl connect, see it all: amdahl open\n`
     )
     // Reads no network: the saved sign-in is enough.
     const before = server!.log.length
@@ -521,7 +521,7 @@ describe('bare amdahl: already set up', () => {
     expect(io.prompts).toEqual([])
     expect(io.opened).toEqual([])
     expect(r.stdout).toBe(
-      `${TITLE}Amdahl is in Claude Code. You're all set.\nPaste an email there and say: ${ASK}\nIf you've already run /mcp, you're done.\nIf not: quit and reopen Claude Code, type /mcp, pick amdahl, sign in.\nWant to try it here instead? Run: npx -y amdahl optimize\n`
+      `${TITLE}Amdahl is in Claude Code. You're all set.\nPaste an email there and say: ${ASK}\nIf you've already run /mcp, you're done.\nIf not: quit and reopen Claude Code, type /mcp, pick amdahl, sign in.\nWant to try it here instead? Run: npx -y amdahl outbound\n`
     )
     for (const line of r.stdout.split('\n')) expect(line.length).toBeLessThanOrEqual(80)
   })
@@ -548,7 +548,7 @@ describe('bare amdahl: already set up', () => {
     expect(r.code).toBe(0)
     expect(io.prompts).toEqual([])
     expect(r.stdout).toBe(
-      `${TITLE}Amdahl is in Claude Code and Cursor. You're all set.\nPaste an email in either and say: ${ASK}\nIf you've already signed each one in, you're done. If not:\n  Claude Code: quit and reopen it, type /mcp, pick amdahl, sign in\n  Cursor: quit and reopen it, then in Customize > MCPs, sign in to amdahl\nWant to try it here instead? Run: amdahl optimize\n`
+      `${TITLE}Amdahl is in Claude Code and Cursor. You're all set.\nPaste an email in either and say: ${ASK}\nIf you've already signed each one in, you're done. If not:\n  Claude Code: quit and reopen it, type /mcp, pick amdahl, sign in\n  Cursor: quit and reopen it, then in Customize > MCPs, sign in to amdahl\nWant to try it here instead? Run: amdahl outbound\n`
     )
     expect(r.stdout + r.stderr).not.toContain('do-not-print')
     expect(ran(io, 'claude')).toEqual(['mcp get amdahl'])
@@ -598,7 +598,7 @@ describe('bare amdahl: this terminal', () => {
     expect(PASTE_PROMPT).toBe('Paste an email or LinkedIn message, then press Enter on an empty line:')
     expect(r.stdout).toBe(`${TITLE}${NEW}✓ Signed in · Acme\nbetter: Hi Sam,\n\nQuick question about Q3.\n`)
     expect(r.stderr).toBe(`Opening your browser…\n${HINT}${ERASE}${REWRITING}${VERSION_RULE}\nRun: r1\nSent it? amdahl sent r1\nOr say how it went: amdahl feedback r1\n${NEXT_TIME}`)
-    const bodies = server!.log.filter((l) => l.path.endsWith('/messages/optimize')).map((l) => JSON.parse(l.body))
+    const bodies = server!.log.filter((l) => l.path.endsWith('/messages/outbound')).map((l) => JSON.parse(l.body))
     expect(bodies).toEqual([{ message: 'Hi Sam,\n\nQuick question about Q3.' }])
   })
 
@@ -609,7 +609,7 @@ describe('bare amdahl: this terminal', () => {
     io.answers.push('4', 'draft')
     const r = await cli(io)
     expect(r.code).toBe(0)
-    expect(r.stderr.endsWith(`${VERSION_RULE}\nLeft out 1 thing: Nothing you sent backs it.\nNext time: npx -y amdahl optimize draft.txt,\nor pbpaste | npx -y amdahl optimize -\n`)).toBe(true)
+    expect(r.stderr.endsWith(`${VERSION_RULE}\nLeft out 1 thing: Nothing you sent backs it.\nNext time: npx -y amdahl outbound draft.txt,\nor pbpaste | npx -y amdahl outbound -\n`)).toBe(true)
   })
 
   it('already signed in: says so, and asks for the paste with no browser', async () => {
@@ -637,18 +637,18 @@ describe('bare amdahl: this terminal', () => {
     io.answers.push('4', '')
     const r = await cli(io)
     expect(r.code).toBe(0)
-    expect(server!.log.filter((l) => l.path.endsWith('/messages/optimize'))).toEqual([])
+    expect(server!.log.filter((l) => l.path.endsWith('/messages/outbound'))).toEqual([])
     expect(r.stderr).toBe(`Nothing pasted, so nothing was sent.\n${NEXT_TIME}`)
   })
 
-  it('an optimizer that cannot rewrite it: its reason, exit 1', async () => {
+  it('an Outbound run that cannot rewrite it: its reason, exit 1', async () => {
     server = await startMockServer({ optimizeResult: { ok: false, reason: 'optimizer_timeout', detail: 'Took too long.' } })
     const io = terminal({ AMDAHL_API_URL: server.url })
     expect((await cli(io, 'login', '--json')).code).toBe(0)
     io.answers.push('4', 'draft')
     const r = await cli(io)
     expect(r.code).toBe(1)
-    expect(r.stderr).toContain('Not optimized (optimizer_timeout): Took too long.\n')
+    expect(r.stderr).toContain('Not written (optimizer_timeout): Took too long.\n')
   })
 
   it('Ctrl+C at the paste, with a tool set up: says the tool is still set up (exit 130)', async () => {

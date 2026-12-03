@@ -37,7 +37,7 @@ afterEach(async () => {
   server = null
 })
 
-const BATCH = '/api/platform/v1/messages/optimize/batch'
+const BATCH = '/api/platform/v1/messages/outbound/batch'
 const DAY = '2026-11-18'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const RULE = "Write the message from the sender's message in the facts. Keep its substance, order and voice, and improve the wording."

@@ -101,15 +101,15 @@ describe('a refused credential: a plain sentence, and the same code and hint as 
   const scope = (verb: string) =>
     `This credential is missing the messages:execute permission, so it cannot ${verb}. Make a key that has it: \`amdahl keys create --name ci\`, or run \`amdahl login\` again.`
 
-  it('a read-only key: optimize, a list, feedback and sent each name the missing permission, never the bare "Missing required scope(s)"', async () => {
+  it('a read-only key: outbound, a list, feedback and sent each name the missing permission, never the bare "Missing required scope(s)"', async () => {
     const io = await withKey(READONLY_KEY)
     const draft = join(io.homedir, 'a.md')
     writeFileSync(draft, 'draft')
     const list = join(io.homedir, 'l.csv')
     writeFileSync(list, 'message\nhi\n')
     const calls: [string[], string][] = [
-      [['optimize', draft], 'optimize'],
-      [['optimize', '--list', list], 'optimize a list'],
+      [['outbound', draft], 'write messages'],
+      [['outbound', '--list', list], 'write a list of messages'],
       [['feedback', KNOWN_RUN, '--evidence', 'inferred', '--outcome', 'used'], 'record feedback'],
       [['sent', KNOWN_RUN, '--provider', 'other', '--channel', 'email', '--sent-as', 'returned', '--provider-send-id', 'x'], 'report sends'],
     ]
@@ -119,19 +119,19 @@ describe('a refused credential: a plain sentence, and the same code and hint as 
       expect(r.stderr).not.toContain('Missing required')
     }
     // --json: the server's code and no hint, as in 0.4.0 (an agent branches on `code`); only the message is plain.
-    const json = await cli(io, 'optimize', draft, '--json')
-    expect(json.json).toEqual({ ok: false, error: { code: 'forbidden', message: scope('optimize') } })
-    expect(requests('/messages/optimize').length).toBeGreaterThan(0)
+    const json = await cli(io, 'outbound', draft, '--json')
+    expect(json.json).toEqual({ ok: false, error: { code: 'forbidden', message: scope('write messages') } })
+    expect(requests('/messages/outbound').length).toBeGreaterThan(0)
   })
 
   it('names the scopes the server lists in error.details.missing_scopes, and asks for an agent key when research needs it', async () => {
     const io = await withKey(READONLY_KEY, { missingScopesDetail: ['messages:execute', 'conversations:write'] })
     const draft = join(io.homedir, 'a.md')
     writeFileSync(draft, 'draft')
-    const r = await cli(io, 'optimize', draft)
+    const r = await cli(io, 'outbound', draft)
     expect(r.code).toBe(4)
     expect(r.stderr).toBe(
-      'Error: This credential is missing the messages:execute and conversations:write permissions, so it cannot optimize. Make a key that has it: `amdahl keys create --name ci --preset agent`, or run `amdahl login` again.\n'
+      'Error: This credential is missing the messages:execute and conversations:write permissions, so it cannot write messages. Make a key that has it: `amdahl keys create --name ci --preset agent`, or run `amdahl login` again.\n'
     )
   })
 
@@ -139,7 +139,7 @@ describe('a refused credential: a plain sentence, and the same code and hint as 
     const io = await withKey(READONLY_KEY, { forbiddenCode: 'scope_denied', unauthenticatedCode: 'token_revoked' })
     const draft = join(io.homedir, 'a.md')
     writeFileSync(draft, 'draft')
-    expect((await cli(io, 'optimize', draft, '--json')).json.error.code).toBe('scope_denied')
+    expect((await cli(io, 'outbound', draft, '--json')).json.error.code).toBe('scope_denied')
     const bad = fakeIo({ AMDAHL_API_URL: server!.url, AMDAHL_KEY: 'amdhl_revoked' })
     expect((await cli(bad, 'status', '--json')).json.error.code).toBe('token_revoked')
   })
@@ -178,29 +178,29 @@ describe('a file that is not there', () => {
   it("says \"Can't find <file>.\" for a draft, a list, a context file and the sent text, and exits 2", async () => {
     const io = await signedIn()
     const missing = join(io.homedir, 'nope.md')
-    expect(await cli(io, 'optimize', missing)).toMatchObject({ code: 2, stderr: `Error: Can't find ${missing}.\n` })
-    expect((await cli(io, 'optimize', '--list', missing)).stderr).toBe(`Error: Can't find ${missing}.\n`)
+    expect(await cli(io, 'outbound', missing)).toMatchObject({ code: 2, stderr: `Error: Can't find ${missing}.\n` })
+    expect((await cli(io, 'outbound', '--list', missing)).stderr).toBe(`Error: Can't find ${missing}.\n`)
     const draft = join(io.homedir, 'a.md')
     writeFileSync(draft, 'draft')
-    expect((await cli(io, 'optimize', draft, '--context', missing)).stderr).toBe(`Error: Can't find ${missing}.\n`)
+    expect((await cli(io, 'outbound', draft, '--context', missing)).stderr).toBe(`Error: Can't find ${missing}.\n`)
     expect((await cli(io, 'feedback', KNOWN_RUN, '--evidence', 'inferred', '--sent-text', missing)).stderr).toBe(`Error: Can't find ${missing}.\n`)
     expect((await cli(io, 'sent', KNOWN_RUN, '--provider', 'other', '--channel', 'email', '--sent-as', 'edited', '--provider-send-id', 'x', '--sent-text', missing)).stderr).toBe(`Error: Can't find ${missing}.\n`)
     // Nothing is sent for a file that is not there, and a bad context is a different message.
-    expect(requests('/messages/optimize')).toEqual([])
+    expect(requests('/messages/outbound')).toEqual([])
     writeFileSync(join(io.homedir, 'bad.json'), '{nope')
-    expect((await cli(io, 'optimize', draft, '--context', join(io.homedir, 'bad.json'))).stderr).toContain('is not valid JSON')
+    expect((await cli(io, 'outbound', draft, '--context', join(io.homedir, 'bad.json'))).stderr).toContain('is not valid JSON')
   })
 
   it('a folder and a file it may not read each say what they are, in one line', async () => {
     const io = await signedIn()
     const dir = join(io.homedir, 'folder')
     mkdirSync(dir)
-    expect((await cli(io, 'optimize', dir)).stderr).toBe(`Error: ${dir} is a folder, not a file.\n`)
+    expect((await cli(io, 'outbound', dir)).stderr).toBe(`Error: ${dir} is a folder, not a file.\n`)
     const locked = join(io.homedir, 'locked.md')
     writeFileSync(locked, 'draft')
     chmodSync(locked, 0o000)
     // A superuser reads it anyway.
-    if (process.getuid?.() !== 0) expect((await cli(io, 'optimize', locked)).stderr).toBe(`Error: Can't read ${locked}: permission denied.\n`)
+    if (process.getuid?.() !== 0) expect((await cli(io, 'outbound', locked)).stderr).toBe(`Error: Can't read ${locked}: permission denied.\n`)
     chmodSync(locked, 0o600)
   })
 })
@@ -210,11 +210,13 @@ describe('<command> --help prints that command only', () => {
     const io = fakeIo()
     const whole = (await cli(io, '--help')).stdout
     expect(whole).toBe(USAGE)
-    for (const argv of [['optimize', '--help'], ['optimize', '-h'], ['help', 'optimize'], ['optimize', 'draft.md', '--help'], ['optimize', '--json', '--help']]) {
+    const forms = (name: string) => [[name, '--help'], [name, '-h'], ['help', name], [name, 'draft.md', '--help'], [name, '--json', '--help']]
+    // The old name prints the same help, with nothing on stderr.
+    for (const argv of [...forms('outbound'), ...forms('optimize')]) {
       const r = await cli(io, ...argv)
-      expect(r.code, argv.join(' ')).toBe(0)
-      expect(r.stdout, argv.join(' ')).toBe(commandHelp(['optimize']))
-      expect(r.stdout).toMatch(/^Usage: amdahl optimize /)
+      expect([r.code, r.stderr], argv.join(' ')).toEqual([0, ''])
+      expect(r.stdout, argv.join(' ')).toBe(commandHelp(['outbound']))
+      expect(r.stdout).toMatch(/^Usage: amdahl outbound /)
       expect(r.stdout).not.toContain('What you can do')
       expect(r.stdout).not.toContain('amdahl keys create')
     }
@@ -226,7 +228,7 @@ describe('<command> --help prints that command only', () => {
     const group = (await cli(io, 'keys', '--help')).stdout
     expect(group).toContain('amdahl keys create')
     expect(group).toContain('amdahl keys revoke')
-    expect(group).not.toContain('amdahl optimize')
+    expect(group).not.toContain('amdahl outbound')
     // A command with no help of its own, and no command, get the whole help.
     expect((await cli(io, 'help', 'nope')).stdout).toBe(whole)
     expect((await cli(io, 'help')).stdout).toBe(whole)
@@ -249,8 +251,8 @@ describe('<command> --help prints that command only', () => {
     for (const line of USAGE.split('\n')) expect(line.length).toBeLessThanOrEqual(80)
   })
 
-  it('says where the message is in `optimize --json`, and what each of the two helps lists for sent', () => {
-    expect(commandHelp(['optimize'])).toContain('.result.message')
+  it('says where the message is in `outbound --json`, and what each of the two helps lists for sent', () => {
+    expect(commandHelp(['outbound'])).toContain('.result.message')
     expect(USAGE).toContain('.result.message')
     for (const text of [commandHelp(['sent'])!, USAGE]) {
       for (const provider of SEND_PROVIDERS) expect(text).toContain(provider)
@@ -283,7 +285,7 @@ describe('sent: providers and channels', () => {
     }
   })
 
-  it('accepts linkedin and sends it as linkedin_message, as optimize --channel linkedin says it; the others stay as they are', async () => {
+  it('accepts linkedin and sends it as linkedin_message, as outbound --channel linkedin says it; the others stay as they are', async () => {
     const io = await signedIn()
     expect((await cli(io, ...base('other', 'linkedin'))).code).toBe(0)
     expect(sentBody('/api/platform/v1/messages/report_send').items[0]).toMatchObject({ channel: 'linkedin_message' })
@@ -374,7 +376,7 @@ describe('batch progress', () => {
     const io = await signedIn({ batchPolls: 5, batchRunningPolls: 3 })
     const list = join(io.cwd, 'd.csv')
     writeFileSync(list, 'message\na\nb\nc\n')
-    const r = await cli(io, 'optimize', '--list', list)
+    const r = await cli(io, 'outbound', '--list', list)
     expect(r.code).toBe(0)
     const lines = r.stderr.split('\n')
     const progress = lines.filter((l) => /done|Queued behind/.test(l) && !l.startsWith('Queued 3'))
@@ -393,34 +395,34 @@ describe('batch progress', () => {
   })
 })
 
-describe('after an optimize: what to do once it is sent', () => {
+describe('after an Outbound run: what to do once it is sent', () => {
   it('a single run ends with one line that names amdahl sent and amdahl feedback with the real run id; --json prints none', async () => {
     const io = await signedIn({ optimizeResult: { ok: true, message: 'Hi', summary: 'Tighter.', run_id: '9fd4f2e3-bc8e-436b-86d7-a677a89e8d16' } })
     // No terminal to ask on (stdout is piped), so the commands are written out in full.
     io.stdoutIsTTY = false
     const file = join(io.homedir, 'a.md')
     writeFileSync(file, 'draft')
-    const r = await cli(io, 'optimize', file)
+    const r = await cli(io, 'outbound', file)
     expect(r.stderr).toBe('Tighter.\nRun: 9fd4f2e3-bc8e-436b-86d7-a677a89e8d16\nSent it? amdahl sent 9fd4f2e3-bc8e-436b-86d7-a677a89e8d16 --provider <provider> --channel <channel> --sent-as returned --provider-send-id <id>\nOr say how it went: amdahl feedback 9fd4f2e3-bc8e-436b-86d7-a677a89e8d16 --evidence did_it_myself --outcome used\n')
-    expect((await cli(io, 'optimize', file, '--json')).stderr).toBe('')
+    expect((await cli(io, 'outbound', file, '--json')).stderr).toBe('')
     // Under npx, the command is named as it is run.
     io.env.npm_command = 'exec'
-    expect((await cli(io, 'optimize', file)).stderr).toContain('Sent it? npx -y amdahl sent 9fd4f2e3-')
+    expect((await cli(io, 'outbound', file)).stderr).toContain('Sent it? npx -y amdahl sent 9fd4f2e3-')
     // No run id, no line.
     server!.options.optimizeResult = { ok: true, message: 'Hi', summary: 'Tighter.' }
-    expect((await cli(io, 'optimize', file)).stderr).toBe('Tighter.\n')
+    expect((await cli(io, 'outbound', file)).stderr).toBe('Tighter.\n')
   })
 
   it('at a terminal the two lines are the short commands, which ask for what is missing; piped, they are written out in full', async () => {
     const io = await signedIn({ optimizeResult: { ok: true, message: 'Hi', summary: 'Tighter.', run_id: '9fd4f2e3-bc8e-436b-86d7-a677a89e8d16' } })
     const file = join(io.homedir, 'a.md')
     writeFileSync(file, 'draft')
-    expect((await cli(io, 'optimize', file)).stderr).toBe('Tighter.\nRun: 9fd4f2e3-bc8e-436b-86d7-a677a89e8d16\nSent it? amdahl sent 9fd4f2e3-bc8e-436b-86d7-a677a89e8d16\nOr say how it went: amdahl feedback 9fd4f2e3-bc8e-436b-86d7-a677a89e8d16\n')
+    expect((await cli(io, 'outbound', file)).stderr).toBe('Tighter.\nRun: 9fd4f2e3-bc8e-436b-86d7-a677a89e8d16\nSent it? amdahl sent 9fd4f2e3-bc8e-436b-86d7-a677a89e8d16\nOr say how it went: amdahl feedback 9fd4f2e3-bc8e-436b-86d7-a677a89e8d16\n')
     io.stdoutIsTTY = false
-    expect((await cli(io, 'optimize', file)).stderr).toContain('--provider <provider> --channel <channel>')
+    expect((await cli(io, 'outbound', file)).stderr).toContain('--provider <provider> --channel <channel>')
     io.stdoutIsTTY = true
     io.env.AMDAHL_NO_PROMPT = '1'
-    expect((await cli(io, 'optimize', file)).stderr).toContain('--provider <provider> --channel <channel>')
+    expect((await cli(io, 'outbound', file)).stderr).toContain('--provider <provider> --channel <channel>')
   })
 
   it('several files each name their own run, and a batch names the first run id of its results', async () => {
@@ -430,16 +432,16 @@ describe('after an optimize: what to do once it is sent', () => {
     const [a, b] = [join(io.homedir, 'a.md'), join(io.homedir, 'b.md')]
     writeFileSync(a, 'one')
     writeFileSync(b, 'two')
-    const r = await cli(io, 'optimize', a, b)
+    const r = await cli(io, 'outbound', a, b)
     expect(r.stderr.split('\n').filter((l) => l.startsWith('Sent it?'))).toHaveLength(2)
     const list = join(io.homedir, 'l.jsonl')
     writeFileSync(list, '{"message":"a"}\n{"message":"b"}\n')
-    const batch = await cli(io, 'optimize', '--list', list)
+    const batch = await cli(io, 'outbound', '--list', list)
     expect(batch.stderr).toContain('Sent one? amdahl sent 99999999-9999-4999-8999-000000000000 --provider <provider> --channel <channel> --sent-as returned --provider-send-id <id>\nOr say how it went: amdahl feedback 99999999-9999-4999-8999-000000000000 --evidence did_it_myself --outcome used\n')
     server!.options.batchFailures = [0, 1]
-    const failed = await cli(io, 'optimize', '--list', list, '--force')
+    const failed = await cli(io, 'outbound', '--list', list, '--force')
     expect(failed.stderr).not.toContain('Sent one?')
-    const json = await cli(io, 'optimize', '--list', list, '--json')
+    const json = await cli(io, 'outbound', '--list', list, '--json')
     expect(json.stderr).not.toContain('Sent one?')
   })
 })
@@ -450,12 +452,12 @@ describe('what_changed is not printed', () => {
     const io = await signedIn({ optimizeResult: { ok: true, message: 'Hi', summary: 'Tighter.', what_changed: generic, run_id: 'r1' } })
     const file = join(io.homedir, 'a.md')
     writeFileSync(file, 'draft')
-    expect((await cli(io, 'optimize', file)).stderr).not.toContain(generic)
+    expect((await cli(io, 'outbound', file)).stderr).not.toContain(generic)
     io.answers.push('Hi Sam')
     io.stdinIsTTY = true
-    expect((await cli(io, 'optimize')).stderr).not.toContain(generic)
+    expect((await cli(io, 'outbound')).stderr).not.toContain(generic)
     // It stays in --json, which is the server's answer.
-    expect((await cli(io, 'optimize', file, '--json')).json.result.what_changed).toBe(generic)
+    expect((await cli(io, 'outbound', file, '--json')).json.result.what_changed).toBe(generic)
   })
 })
 
@@ -469,14 +471,14 @@ describe('the mock matches the server it stands for', () => {
   })
 })
 
-describe('the two lines after an optimize are commands to paste', () => {
+describe('the two lines after an Outbound run are commands to paste', () => {
   it('each holds a command with the real run id and placeholders for the flags it needs, and runs once they are filled in', async () => {
     const io = await signedIn({ optimizeResult: { ok: true, message: 'Hi', summary: 'Tighter.', run_id: KNOWN_RUN } })
     // No terminal to ask on (stdout is piped), so the commands are written out in full.
     io.stdoutIsTTY = false
     const file = join(io.homedir, 'a.md')
     writeFileSync(file, 'draft')
-    const lines = (await cli(io, 'optimize', file)).stderr.split('\n').filter(Boolean)
+    const lines = (await cli(io, 'outbound', file)).stderr.split('\n').filter(Boolean)
     const [sent, feedback] = lines.slice(-2) as [string, string]
     expect(sent.startsWith(`Sent it? amdahl sent ${KNOWN_RUN} --provider <provider> `)).toBe(true)
     expect(feedback.startsWith(`Or say how it went: amdahl feedback ${KNOWN_RUN} `)).toBe(true)
@@ -503,34 +505,34 @@ describe('a summary that is true of the run', () => {
     const io = await signedIn({ optimizeResult: { ok: true, message: 'Hi', summary: claim, run_id: 'r1' } })
     const file = join(io.homedir, 'a.md')
     writeFileSync(file, 'draft')
-    expect((await cli(io, 'optimize', file)).stderr).not.toContain('facts and rules')
+    expect((await cli(io, 'outbound', file)).stderr).not.toContain('facts and rules')
     const ctx = join(io.homedir, 'ctx.json')
     writeFileSync(ctx, JSON.stringify({ facts: ['Dana runs ops'] }))
-    expect((await cli(io, 'optimize', file, '--context', ctx)).stderr).toContain(claim)
+    expect((await cli(io, 'outbound', file, '--context', ctx)).stderr).toContain(claim)
     writeFileSync(ctx, JSON.stringify({ voice_examples: ['Hi, quick one.'], facts: [], rules: [] }))
-    expect((await cli(io, 'optimize', file, '--context', ctx)).stderr).not.toContain(claim)
+    expect((await cli(io, 'outbound', file, '--context', ctx)).stderr).not.toContain(claim)
     // A summary that says something else is kept either way, and --json is the server's answer.
     server!.options.optimizeResult = { ok: true, message: 'Hi', summary: 'Tightened the opener.', run_id: 'r1' }
-    expect((await cli(io, 'optimize', file)).stderr).toContain('Tightened the opener.')
+    expect((await cli(io, 'outbound', file)).stderr).toContain('Tightened the opener.')
     server!.options.optimizeResult = { ok: true, message: 'Hi', summary: claim, run_id: 'r1' }
-    expect((await cli(io, 'optimize', file, '--json')).json.result.summary).toBe(claim)
+    expect((await cli(io, 'outbound', file, '--json')).json.result.summary).toBe(claim)
   })
 
   it('a batch row gets an empty summary cell when its run had neither facts nor rules, and keeps it when it had either', async () => {
     const io = await signedIn({ batchSummary: claim })
     const list = join(io.cwd, 'f.csv')
     writeFileSync(list, 'message,facts,rules\nno context,,\nwith a fact,Dana runs ops,\nwith a rule,,Never say just\n')
-    expect((await cli(io, 'optimize', '--list', list)).code).toBe(0)
+    expect((await cli(io, 'outbound', '--list', list)).code).toBe(0)
     const rows = parseCsv(readFileSync(join(io.cwd, 'f.optimized.csv'), 'utf8')).rows
     expect(rows.map((r) => r[5])).toEqual(['summary', '', claim, claim])
     // Rules from --context reach every row.
     const ctx = join(io.homedir, 'ctx.json')
     writeFileSync(ctx, JSON.stringify({ rules: ['Be brief'] }))
-    expect((await cli(io, 'optimize', '--list', list, '--context', ctx, '--force')).code).toBe(0)
+    expect((await cli(io, 'outbound', '--list', list, '--context', ctx, '--force')).code).toBe(0)
     expect(parseCsv(readFileSync(join(io.cwd, 'f.optimized.csv'), 'utf8')).rows.map((r) => r[5])).toEqual(['summary', claim, claim, claim])
     // A summary that makes no such claim is kept for a row with no context.
     server!.options.batchSummary = 'Tighter opener.'
-    expect((await cli(io, 'optimize', '--list', list, '--force')).code).toBe(0)
+    expect((await cli(io, 'outbound', '--list', list, '--force')).code).toBe(0)
     expect(parseCsv(readFileSync(join(io.cwd, 'f.optimized.csv'), 'utf8')).rows[1]?.[5]).toBe('Tighter opener.')
   })
 })
@@ -567,21 +569,21 @@ describe('the help says what the server allows and what the CLI guards', () => {
     expect(commandHelp(['sent'])).toContain('A send id with a recipient is fine')
   })
 
-  it('optimize --list: a cell that starts with = + - or @ gets a quote in the results, phone numbers included', async () => {
-    for (const text of [commandHelp(['optimize'])!, USAGE]) {
+  it('outbound --list: a cell that starts with = + - or @ gets a quote in the results, phone numbers included', async () => {
+    for (const text of [commandHelp(['outbound'])!, USAGE]) {
       expect(text).toMatch(/starts with =, \+, - ?\n? *or @|starts with =, \+, -\s+or @/)
       expect(text).toContain("gets a '")
     }
     const io = await signedIn()
     const list = join(io.cwd, 'phones.csv')
     writeFileSync(list, 'message,phone,balance\nHi,+1 555 0100,-20\n')
-    expect((await cli(io, 'optimize', '--list', list)).code).toBe(0)
+    expect((await cli(io, 'outbound', '--list', list)).code).toBe(0)
     expect(parseCsv(readFileSync(join(io.cwd, 'phones.optimized.csv'), 'utf8')).rows[1]?.slice(0, 3)).toEqual(['Hi', "'+1 555 0100", "'-20"])
   })
 })
 
 describe('list and draft files in other encodings (QA 1117 S7)', () => {
-  const batchBody = () => JSON.parse(server!.log.filter((l) => l.path === '/api/platform/v1/messages/optimize/batch').at(-1)?.body ?? '{}')
+  const batchBody = () => JSON.parse(server!.log.filter((l) => l.path === '/api/platform/v1/messages/outbound/batch').at(-1)?.body ?? '{}')
 
   it.each<[string, Buffer]>([
     ['Windows-1252', Buffer.from('message\nHi Zo\xeb, we help S\xe3o Paulo teams\n', 'latin1')],
@@ -590,28 +592,28 @@ describe('list and draft files in other encodings (QA 1117 S7)', () => {
     const io = await signedIn()
     const list = join(io.cwd, 'l.csv')
     writeFileSync(list, bytes)
-    const r = await cli(io, 'optimize', '--list', list)
+    const r = await cli(io, 'outbound', '--list', list)
     expect(r.code).toBe(2)
     expect(r.stderr).toBe(
       `Error: ${list} isn't UTF-8 text, so names like José or Zoë would arrive garbled. Nothing was sent.\n` +
         'Save it as UTF-8 (in Excel: File > Save As > "CSV UTF-8"), then run the same command again.\n'
     )
-    expect(requests('/messages/optimize/batch')).toHaveLength(0)
+    expect(requests('/messages/outbound/batch')).toHaveLength(0)
   })
 
   it('a draft that is not UTF-8 is refused the same way, and not sent', async () => {
     const io = await signedIn()
     const draft = join(io.cwd, 'd.md')
     writeFileSync(draft, Buffer.from('Hi Zo\xeb\n', 'latin1'))
-    expect((await cli(io, 'optimize', draft)).code).toBe(2)
-    expect(requests('/messages/optimize')).toHaveLength(0)
+    expect((await cli(io, 'outbound', draft)).code).toBe(2)
+    expect(requests('/messages/outbound')).toHaveLength(0)
   })
 
   it('a UTF-16 file (Excel "Unicode Text") with tabs is read as it is', async () => {
     const io = await signedIn()
     const list = join(io.cwd, 'l.txt')
     writeFileSync(list, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('name\tmessage\r\nZoë\tHi Zoë, São Paulo?\r\n', 'utf16le')]))
-    const r = await cli(io, 'optimize', '--list', list, '--no-wait')
+    const r = await cli(io, 'outbound', '--list', list, '--no-wait')
     expect(r.code).toBe(0)
     expect(batchBody().items).toEqual([{ message: 'Hi Zoë, São Paulo?' }])
   })
@@ -620,14 +622,16 @@ describe('list and draft files in other encodings (QA 1117 S7)', () => {
     const io = await signedIn()
     const list = join(io.cwd, 'l.csv')
     writeFileSync(list, 'name;message\nJosé;"Hola José; ¿qué tal?"\n')
-    expect((await cli(io, 'optimize', '--list', list, '--no-wait')).code).toBe(0)
+    expect((await cli(io, 'outbound', '--list', list, '--no-wait')).code).toBe(0)
     expect(batchBody().items).toEqual([{ message: 'Hola José; ¿qué tal?' }])
   })
 })
 
 describe('typos and bare command groups (QA 1117 S9, N1, N14)', () => {
   it.each<[string[], string]>([
-    [['optimze'], 'optimize'],
+    [['optimze'], 'outbound'],
+    [['optimise'], 'outbound'],
+    [['outbund', 'draft.md'], 'outbound'],
     [['serach', 'foo'], 'search'],
     [['statsu'], 'status'],
     [['recipe'], 'recipes'],
