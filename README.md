@@ -897,7 +897,7 @@ amdahl sequencers leads camp_123
   (`campaign_active`). The result counts the leads it wrote, and lists any
   field the sequencer did not use.
 - **`sequencers leads <campaign-id>`:** reads who is in a campaign (email, name,
-  company, status), page by page, and says whether Amdahl can write messages
+  company, company website), page by page, and says whether Amdahl can write messages
   onto them. `--json` returns `{ok, connection, campaign_id, total_leads,
   can_update_leads, truncated, leads}`.
 - **Same safety:** each write shows the campaign, the lead count and the

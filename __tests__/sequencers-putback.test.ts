@@ -194,6 +194,7 @@ describe('amdahl sequencers leads', () => {
     expect(r.stdout).toContain('230 leads in the Instantly campaign camp-paused:')
     expect(r.stdout).toContain('r0@example.com')
     expect(r.stdout).toContain('Ada No229')
+    expect(r.stdout).toContain('acme.example')
     expect(r.stdout).toContain('Amdahl can write messages onto these leads: amdahl sequencers push <file> --campaign camp-paused --onto-leads')
   })
 

@@ -519,10 +519,10 @@ export async function sequencersLeads(ctx: Ctx, args: string[]): Promise<number>
   }
   const rows = leads.map((l) => {
     const name = [field(l.first_name), field(l.last_name)].filter(Boolean).join(' ')
-    return [field(l.email) || field(l.linkedin_url), name, field(l.company), field(l.status)]
+    return [field(l.email) || field(l.linkedin_url), name, field(l.company), field(l.company_website)]
   })
   const widths = [0, 1, 2].map((c) => Math.max(...rows.map((r) => [...(r[c] ?? '')].length)))
-  const lines = rows.map((r) => [0, 1, 2].map((c) => (r[c] ?? '').padEnd(widths[c] ?? 0)).join('  ').concat(r[3] ? `  (${r[3]})` : '').trimEnd())
+  const lines = rows.map((r) => [0, 1, 2].map((c) => (r[c] ?? '').padEnd(widths[c] ?? 0)).join('  ').concat(r[3] ? `  ${r[3]}` : '').trimEnd())
   const out = [`${count(total, 'lead')} in the ${connection.name} campaign ${campaignId}:`, ...lines]
   if (!complete) out.push('', `Showing ${leads.length} of ${total}: the sequencer read stops there.`)
   if (canUpdate) out.push('', `Amdahl can write messages onto these leads: ${amdahlCommand(`sequencers push <file> --campaign ${campaignId} --onto-leads`)}`)

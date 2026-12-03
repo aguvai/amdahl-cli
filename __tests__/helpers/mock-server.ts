@@ -578,7 +578,7 @@ export async function startMockServer(options: MockOptions = {}): Promise<MockSe
           const limit = Number(q.get('limit') ?? 100)
           if (limit > 100) return err(res, 400, 'too_many_leads', 'A key can read up to 100 leads in one call.')
           const end = Math.min(total, offset + limit)
-          const leads = Array.from({ length: Math.max(0, end - offset) }, (_, i) => ({ email: `r${offset + i}@example.com`, first_name: 'Ada', last_name: `No${offset + i}`, company: 'Acme', status: 'active' }))
+          const leads = Array.from({ length: Math.max(0, end - offset) }, (_, i) => ({ email: `r${offset + i}@example.com`, first_name: 'Ada', last_name: `No${offset + i}`, company: 'Acme', company_website: 'acme.example' }))
           return json(res, 200, { data: { connection_id: connId, sequencer: 'instantly', campaign_id: sub, leads, total_leads: total, truncated: end < total, next_offset: end < total ? end : null, can_update_leads: !options.cannotUpdateLeads } })
         }
         if (what === 'campaigns' && sub && leadsPart && (req.method === 'POST' || req.method === 'PATCH')) {

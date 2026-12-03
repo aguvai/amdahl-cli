@@ -131,7 +131,7 @@ Commands:
   open    [--no-browser]                     This workspace in the console
   sequencers campaigns [<connection>]        A connected sequencer's campaigns
   sequencers leads <campaign-id> [--connection <id|type>]
-           Who is in a campaign: email, name, company, status
+           Who is in a campaign: email, name, company, website
   sequencers push <file|batch-id> --campaign <id> [--onto-leads]
            [--connection <id|type>] [--list <file>] [--channel email|linkedin]
            [--yes]

@@ -460,9 +460,9 @@ workspace has more than one.
   'sequencers leads': `Usage: amdahl sequencers leads <campaign-id> [--connection <id|type>]
 
 Read who is in a campaign of a connected sequencer, live: each lead's email,
-name, company and status. It follows the pages (100 leads a call) until the
-sequencer has no more. When Amdahl can write messages onto the leads, it says
-so, and prints the command (amdahl sequencers push --onto-leads).
+name, company and company website. It follows the pages (100 leads a call)
+until the sequencer has no more. When Amdahl can write messages onto the
+leads, it says so, and prints the command (amdahl sequencers push --onto-leads).
 
   <campaign-id>   The campaign (amdahl sequencers campaigns lists them).
   --connection    The sequencer, when the workspace has more than one.
