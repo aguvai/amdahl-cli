@@ -457,25 +457,62 @@ and status. Name the connection by its id or its type (instantly) when the
 workspace has more than one.
 `,
 
+  'sequencers leads': `Usage: amdahl sequencers leads <campaign-id> [--connection <id|type>]
+
+Read who is in a campaign of a connected sequencer, live: each lead's email,
+name, company and status. It follows the pages (100 leads a call) until the
+sequencer has no more. When Amdahl can write messages onto the leads, it says
+so, and prints the command (amdahl sequencers push --onto-leads).
+
+  <campaign-id>   The campaign (amdahl sequencers campaigns lists them).
+  --connection    The sequencer, when the workspace has more than one.
+
+With --json: ok, connection, campaign_id, total_leads, can_update_leads,
+truncated and leads. It needs the sequencers:push permission.
+`,
+
   'sequencers push': `Usage: amdahl sequencers push <file|batch-id> --campaign <id>
-                              [--connection <id|type>] [--list <file>]
-                              [--channel email|linkedin] [--yes]
+                              [--onto-leads] [--connection <id|type>]
+                              [--list <file>] [--channel email|linkedin] [--yes]
+       amdahl sequencers push <file|batch-id> --new-campaign [<name>]
+                              [--from-campaign <id>] [--connection <id|type>]
+                              [--list <file>] [--channel email|linkedin] [--yes]
 
-Add leads, each with the message Amdahl wrote, to a paused or draft campaign.
-It shows the campaign's name and status and how many leads it adds, then asks.
-Amdahl adds the leads only: it never starts the campaign or sends an email.
+Put leads, each with the message Amdahl wrote, into a sequencer. Pick one:
 
-  <file>            A CSV or JSONL file with an amdahl_message column, and an
-                    email or linkedin_url for each lead. amdahl outbound
-                    --list <list> --for other writes one.
-  <batch-id>        A finished batch. Name its list with --list.
-  --campaign <id>   The campaign (amdahl sequencers campaigns lists them).
-  --connection      The sequencer, when the workspace has more than one.
-  --channel         email or linkedin, for a batch list with no channel column.
-  --yes             Add without asking, for a script. With no terminal and no
-                    --yes, nothing is added.
+  --campaign <id>     Add the leads to this paused or draft campaign.
+  --campaign <id> --onto-leads
+                      Write the messages onto the leads that are already in
+                      this paused or draft campaign (Instantly only for now).
+  --new-campaign [<name>]
+                      Make a new draft campaign and add the leads to it
+                      (Instantly only for now). With no name, it is called
+                      Amdahl_<the name of the --from-campaign>. Put the file
+                      or batch id before it: it takes the next word as the name.
+  --from-campaign <id>
+                      With --new-campaign: take the schedule, the sending
+                      mailboxes and the wait days from this campaign. It
+                      names what it could not copy and used a placeholder for.
+                      A new campaign has one step for each email a lead has,
+                      so every lead needs an amdahl_subject and the same
+                      number of emails (amdahl_subject_2 and so on).
 
-Up to 100 leads go in one call, and up to 1,000 in one command. The same
+It shows the campaign, how many leads and the choice, then asks. Amdahl never
+starts a campaign or sends an email.
+
+  <file>              A CSV or JSONL file with an amdahl_message column, and an
+                      email or linkedin_url for each lead (a write onto leads
+                      needs an email). amdahl outbound --list <list> --for
+                      other writes one.
+  <batch-id>          A finished batch. Name its list with --list.
+  --connection        The sequencer, when the workspace has more than one.
+  --channel           email or linkedin, for a batch list with no channel
+                      column.
+  --yes               Do it without asking, for a script. With no terminal and
+                      no --yes, nothing is done.
+
+Up to 100 leads go in one call, and up to 1,000 in one command. A new campaign
+gets the first 100, and the rest go to the campaign that call made. The same
 command run again adds nothing twice. It needs the sequencers:push permission:
 a sign-in made with this version has it, and a key has it only when it was
 created in the console with Add leads to sequencer campaigns.
@@ -637,7 +674,7 @@ const GROUPS: Record<string, string[]> = {
   auth: ['login', 'logout', 'whoami', 'auth token'],
   workspace: ['workspace list', 'workspace use'],
   skills: ['skills add'],
-  sequencers: ['sequencers campaigns', 'sequencers push'],
+  sequencers: ['sequencers campaigns', 'sequencers leads', 'sequencers push'],
 }
 
 /** A command word by another name. */
