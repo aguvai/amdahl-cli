@@ -40,7 +40,9 @@ What you can do:
                                  Add the leads and Amdahl's messages to a
                                  paused or draft campaign in your connected
                                  sequencer (amdahl sequencers campaigns lists
-                                 them); it asks first
+                                 them); it asks first. Or --new-campaign for a
+                                 new draft one, or --onto-leads for leads that
+                                 are already in it
   amdahl status                  Check that this workspace can write messages
   amdahl open                    Open this workspace in the console
   amdahl keys create --name ci   Make an API key for a server or CI
@@ -128,13 +130,21 @@ Commands:
   connect [<connector>] [--no-browser]       Open the console's add page
   open    [--no-browser]                     This workspace in the console
   sequencers campaigns [<connection>]        A connected sequencer's campaigns
-  sequencers push <file|batch-id> --campaign <id> [--connection <id|type>]
-           [--list <file>] [--channel email|linkedin] [--yes]
+  sequencers leads <campaign-id> [--connection <id|type>]
+           Who is in a campaign: email, name, company, website
+  sequencers push <file|batch-id> --campaign <id> [--onto-leads]
+           [--connection <id|type>] [--list <file>] [--channel email|linkedin]
+           [--yes]
+  sequencers push <file|batch-id> --new-campaign [<name>]
+           [--from-campaign <id>] [--connection <id|type>] [--yes]
            Add leads, with the messages Amdahl wrote, to a paused or draft
-           campaign. It shows the campaign and the lead count and asks first;
-           --yes skips the question. A file needs an amdahl_message column
-           (outbound --list <list> --for other writes one); a batch id needs
-           --list, the list it was written from. Up to 100 leads a call.
+           campaign; --onto-leads writes the messages onto leads that are
+           already in it; --new-campaign makes a new draft campaign first
+           (Instantly only for now). It shows the campaign, the lead count and
+           the choice, and asks first; --yes skips the question. A file needs
+           an amdahl_message column (outbound --list <list> --for other
+           writes one); a batch id needs --list, the list it was written from.
+           Up to 100 leads a call; a longer list goes in more calls.
   feedback <run-id> --evidence did_it_myself|reported_to_me|inferred
            [--outcome used|used_with_edits|not_used|unsure]
            [--sent-text <file> | -] [--comment <text>]

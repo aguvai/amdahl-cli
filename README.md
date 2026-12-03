@@ -400,8 +400,11 @@ amdahl connections [--all]
 amdahl connect [<connector>] [--no-browser]
 amdahl open [--no-browser]
 amdahl sequencers campaigns [<connection>]
-amdahl sequencers push <file|batch-id> --campaign <id> [--connection <id|type>] [--list <file>]
+amdahl sequencers push <file|batch-id> --campaign <id> [--onto-leads] [--connection <id|type>] [--list <file>]
                 [--channel email|linkedin] [--yes]
+amdahl sequencers push <file|batch-id> --new-campaign [name] [--from-campaign <id>]
+                [--connection <id|type>] [--yes]
+amdahl sequencers leads <campaign-id> [--connection <id|type>]
 amdahl feedback <run-id> --evidence did_it_myself|reported_to_me|inferred
                 [--outcome used|used_with_edits|not_used|unsure] [--sent-text <file>|-] [--comment <text>]
 amdahl feedback <id> --rating up|down [--surface outbound|search|research|grade|lead_list|other]
@@ -845,8 +848,8 @@ Added 38 to "Q4 founders" in Instantly. 0 skipped (already in the campaign), 0 f
 - **Campaigns:** `sequencers campaigns [<connection>]` reads them live: id,
   name and status. Leads go only into a **paused** or **draft** campaign; a
   live one, or one whose status Amdahl cannot read, is refused before anything
-  is sent. Amdahl never starts the campaign, sends an email, or edits or
-  removes a lead.
+  is sent. Amdahl never starts the campaign, sends an email or removes a
+  lead.
 - **Leads:** a CSV or JSONL file with an `amdahl_message` column and an email
   or a `linkedin_url` per lead (the `--for other` file has both), or a finished
   batch with the list it was written from: `amdahl sequencers push <batch-id>
@@ -863,6 +866,42 @@ Added 38 to "Q4 founders" in Instantly. 0 skipped (already in the campaign), 0 f
   when it was created in the console with **Add leads to sequencer campaigns**.
 - **Under `--json`:** `{ok, connection, campaign, counts: {added, skipped,
   failed}, pushes, left_out}`.
+
+#### Two more ways to put the messages back
+
+`push` has three choices. Use exactly one of `--campaign` and `--new-campaign`.
+
+```sh
+amdahl sequencers push drafts-other.csv --new-campaign --from-campaign camp_123
+amdahl sequencers push drafts-other.csv --new-campaign "Q1 founders"
+amdahl sequencers push drafts-other.csv --campaign camp_123 --onto-leads
+amdahl sequencers leads camp_123
+```
+
+- **`--new-campaign [name]`:** makes a new **draft** campaign and adds the
+  leads to it (Instantly only for now). With no name, it is called
+  `Amdahl_<name of the --from-campaign>`. `--from-campaign <id>` takes the
+  schedule, the sending mailboxes and the wait days from that campaign; the
+  result says in plain words which of them it could not copy and replaced with
+  a placeholder (weekdays 09:00 to 17:00, no sending mailbox, 3 days between
+  emails). A new campaign has one step for each email a lead has, so every lead
+  needs an `amdahl_subject` and the same number of emails (`amdahl_subject_2`,
+  `amdahl_message_2`, up to 10). Put the file or batch id first: the flag takes
+  the next word as the name. More than 100 leads go in calls of 100: the first
+  call makes the campaign, and the rest go to the campaign it answered. If a
+  later call fails, the error names the new campaign and its id, and
+  `--campaign <id>` adds the rest.
+- **`--campaign <id> --onto-leads`:** writes the messages onto leads that are
+  already in a paused or draft campaign (Instantly only for now), and adds no
+  lead. A file needs an `email` for each lead. A live campaign is refused
+  (`campaign_active`). The result counts the leads it wrote, and lists any
+  field the sequencer did not use.
+- **`sequencers leads <campaign-id>`:** reads who is in a campaign (email, name,
+  company, company website), page by page, and says whether Amdahl can write messages
+  onto them. `--json` returns `{ok, connection, campaign_id, total_leads,
+  can_update_leads, truncated, leads}`.
+- **Same safety:** each write shows the campaign, the lead count and the
+  choice, and asks first (`--yes` for a script). Amdahl never starts a campaign.
 
 ## Rate a result
 

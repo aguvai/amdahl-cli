@@ -202,6 +202,14 @@ export interface MockOptions {
   pushesBeforeLive?: number
   /** The sequencer routes answer as the server's `pushCallerOf` does for a key whose grant does not name sequencers:push: 403 `scope_not_granted`, `details.required_scope`. */
   scopeNotGranted?: boolean
+  /** The `not_copied` list a new campaign made from a source campaign answers with. */
+  notCopied?: string[]
+  /** The `unused_fields` list a write onto leads answers with. */
+  unusedFields?: string[]
+  /** How many leads the lead read holds for every campaign. */
+  campaignLeads?: number
+  /** The lead read says the campaign cannot take a write onto its leads. */
+  cannotUpdateLeads?: boolean
 }
 
 /** Every sequencer's campaigns in the mock, as `GET /connections/:id/campaigns` returns them. */
@@ -215,7 +223,8 @@ export const SEQUENCER_CAMPAIGNS = [
 export interface MockPush {
   connection: string
   campaign: string
-  body: { leads: Record<string, unknown>[]; idempotency_key: string }
+  kind: 'add' | 'new' | 'update'
+  body: { leads: Record<string, unknown>[]; idempotency_key: string; new_campaign?: { name?: string; from_campaign_id?: string; timezone?: string } }
   push_id: string
 }
 
@@ -256,6 +265,7 @@ export async function startMockServer(options: MockOptions = {}): Promise<MockSe
   let refusals = 0
   const codes = new Map<string, { challenge: string; redirectUri: string }>()
   const pushes: MockPush[] = []
+  const created: { id: string; name: string; status: string; url: string | null }[] = []
   const keys = [
     {
       id: '33333333-3333-4333-8333-333333333333',
@@ -561,23 +571,46 @@ export async function startMockServer(options: MockOptions = {}): Promise<MockSe
         const [, connId, what, sub, leadsPart] = seqPath
         if (!(options.sequencers ?? []).some((c) => c.id === connId)) return err(res, 404, 'not_found', 'Connection not found.')
         if (what === 'campaigns' && !sub && req.method === 'GET') return json(res, 200, { data: { campaigns: SEQUENCER_CAMPAIGNS } })
-        if (what === 'campaigns' && sub && leadsPart && req.method === 'POST') {
+        if (what === 'campaigns' && sub && leadsPart && req.method === 'GET') {
+          const total = options.campaignLeads ?? 3
+          const q = new URL(req.url ?? '', 'http://x').searchParams
+          const offset = Number(q.get('offset') ?? 0)
+          const limit = Number(q.get('limit') ?? 100)
+          if (limit > 100) return err(res, 400, 'too_many_leads', 'A key can read up to 100 leads in one call.')
+          const end = Math.min(total, offset + limit)
+          const leads = Array.from({ length: Math.max(0, end - offset) }, (_, i) => ({ email: `r${offset + i}@example.com`, first_name: 'Ada', last_name: `No${offset + i}`, company: 'Acme', company_website: 'acme.example' }))
+          return json(res, 200, { data: { connection_id: connId, sequencer: 'instantly', campaign_id: sub, leads, total_leads: total, truncated: end < total, next_offset: end < total ? end : null, can_update_leads: !options.cannotUpdateLeads } })
+        }
+        if (what === 'campaigns' && sub && leadsPart && (req.method === 'POST' || req.method === 'PATCH')) {
           const input = JSON.parse(body) as MockPush['body']
-          const campaign = SEQUENCER_CAMPAIGNS.find((c) => c.id === sub)
-          if (!campaign) return err(res, 404, 'not_found', 'Campaign not found.')
+          const isNew = sub === 'new'
+          const kind: MockPush['kind'] = req.method === 'PATCH' ? 'update' : isNew ? 'new' : 'add'
+          const campaign = isNew ? null : [...SEQUENCER_CAMPAIGNS, ...created].find((c) => c.id === sub)
+          if (!isNew && !campaign) return err(res, 404, 'not_found', 'Campaign not found.')
           if (!Array.isArray(input.leads) || input.leads.length === 0 || input.leads.length > 100) return err(res, 400, 'too_many_leads', 'An API key or an agent can add up to 100 leads in one call.')
-          if (campaign.status === 'active' || (options.pushesBeforeLive !== undefined && pushes.length >= options.pushesBeforeLive)) return err(res, 409, 'campaign_active', 'This campaign is live.')
+          if (campaign && (campaign.status === 'active' || (options.pushesBeforeLive !== undefined && pushes.length >= options.pushesBeforeLive))) return err(res, 409, 'campaign_active', 'This campaign is live.')
           const known = pushes.find((p) => p.connection === connId && p.body.idempotency_key === input.idempotency_key)
-          if (known) return json(res, 202, { data: { push_id: known.push_id } })
+          if (known) return json(res, 202, { data: { push_id: known.push_id, sequencer: 'instantly', campaign: { id: known.campaign, name: null } } })
           const push_id = `66666666-6666-4666-8666-${String(pushes.length + 1).padStart(12, '0')}`
-          pushes.push({ connection: connId ?? '', campaign: sub, body: input, push_id })
-          return json(res, 202, { data: { push_id } })
+          if (isNew) {
+            const nc = input.new_campaign ?? {}
+            const from = nc.from_campaign_id ? SEQUENCER_CAMPAIGNS.find((c) => c.id === nc.from_campaign_id) : undefined
+            if (nc.from_campaign_id && !from) return err(res, 404, 'not_found', 'Campaign not found.')
+            const name = nc.name ?? (from ? `Amdahl_${from.name}` : '')
+            if (!name) return err(res, 400, 'invalid_argument', 'A new campaign needs a name or a campaign to copy from.')
+            const made = { id: `camp-new-${created.length + 1}`, name, status: 'draft', url: `https://app.instantly.ai/campaigns/camp-new-${created.length + 1}` }
+            created.push(made)
+            pushes.push({ connection: connId ?? '', campaign: made.id, kind, body: input, push_id })
+            return json(res, 202, { data: { push_id, sequencer: 'instantly', campaign: made, ...(from ? { not_copied: options.notCopied ?? [] } : {}) } })
+          }
+          pushes.push({ connection: connId ?? '', campaign: sub ?? '', kind, body: input, push_id })
+          return json(res, 202, { data: { push_id, sequencer: 'instantly', campaign: { id: sub, name: campaign?.name }, ...(kind === 'update' ? { unused_fields: options.unusedFields ?? [] } : {}) } })
         }
         if (what === 'pushes' && sub && req.method === 'GET') {
           const push = pushes.find((p) => p.push_id === sub)
           if (!push) return err(res, 404, 'not_found', 'Push not found.')
           const n = push.body.leads.length
-          return json(res, 200, { data: { status: 'done', counts: { added: n, skipped: 0, failed: 0 }, items: push.body.leads.map((_, index) => ({ index, status: 'added', reason: null })) } })
+          return json(res, 200, { data: { status: 'done', counts: push.kind === 'update' ? { added: 0, updated: n, skipped: 0, failed: 0 } : { added: n, skipped: 0, failed: 0 }, items: push.body.leads.map((_, index) => ({ index, status: push.kind === 'update' ? 'updated' : 'added', reason: null })) } })
         }
       }
 
